@@ -1,0 +1,166 @@
+
+Merging object attributes
+
+
+Merging program properties
+
+
+Discarded input sections
+
+ .comment       0x0000000000000000       0x36 /tmp/ccMT3wMu.o
+ .note.GNU-stack
+                0x0000000000000000        0x0 /tmp/ccMT3wMu.o
+ .comment       0x0000000000000000       0x36 /tmp/ccuBn3j8.o
+ .note.GNU-stack
+                0x0000000000000000        0x0 /tmp/ccuBn3j8.o
+ .comment       0x0000000000000000       0x36 /tmp/ccHb3hCS.o
+ .note.GNU-stack
+                0x0000000000000000        0x0 /tmp/ccHb3hCS.o
+ .comment       0x0000000000000000       0x36 /tmp/ccFUlALx.o
+ .note.GNU-stack
+                0x0000000000000000        0x0 /tmp/ccFUlALx.o
+ .note.gnu.property
+                0x0000000000000000        0x0 /tmp/ccFUlALx.o
+
+Memory Configuration
+
+Name             Origin             Length             Attributes
+*default*        0x0000000000000000 0xffffffffffffffff
+
+Linker script and memory map
+
+LOAD /tmp/ccPmlk0q.o
+LOAD /tmp/ccMT3wMu.o
+LOAD /tmp/ccuBn3j8.o
+LOAD /tmp/ccHb3hCS.o
+LOAD /tmp/ccFUlALx.o
+                0x000000004a188000                . = 0x4a188000
+                0x000000004a188000                _start = .
+
+.text           0x000000004a188000     0x20dc
+ *(.text.boot)
+ .text.boot     0x000000004a188000       0x90 /tmp/ccPmlk0q.o
+                0x000000004a188078                chainloader_jump
+ *(.text .text.*)
+ .text          0x000000004a188090        0x0 /tmp/ccPmlk0q.o
+ .text          0x000000004a188090      0x3ec /tmp/ccMT3wMu.o
+                0x000000004a1880d0                chainloader_main
+ .text          0x000000004a18847c      0x174 /tmp/ccuBn3j8.o
+                0x000000004a18847c                memcpy
+                0x000000004a18849c                memmove
+                0x000000004a1884e0                memset
+                0x000000004a1884fc                memcmp
+                0x000000004a188530                memchr
+                0x000000004a188564                strlen
+                0x000000004a188580                strnlen
+                0x000000004a1885a4                strcmp
+                0x000000004a1885c8                strrchr
+ .text          0x000000004a1885f0      0x660 /tmp/ccHb3hCS.o
+                0x000000004a1885f8                fdt_ro_probe_
+                0x000000004a1886a4                fdt_header_size_
+                0x000000004a1886d8                fdt_header_size
+                0x000000004a1886f0                fdt_check_header
+                0x000000004a188820                fdt_offset_ptr
+                0x000000004a1888a4                fdt_next_tag
+                0x000000004a1889d0                fdt_check_node_offset_
+                0x000000004a188a10                fdt_check_prop_offset_
+                0x000000004a188a50                fdt_next_node
+                0x000000004a188b00                fdt_first_subnode
+                0x000000004a188b34                fdt_next_subnode
+                0x000000004a188b84                fdt_find_string_len_
+                0x000000004a188bf4                fdt_move
+ .text          0x000000004a188c50     0x148c /tmp/ccFUlALx.o
+                0x000000004a188d80                fdt_get_string
+                0x000000004a188ea0                fdt_string
+                0x000000004a188ea8                fdt_get_mem_rsv
+                0x000000004a188f18                fdt_num_mem_rsv
+                0x000000004a188f5c                fdt_get_name
+                0x000000004a189008                fdt_subnode_offset_namelen
+                0x000000004a1890ec                fdt_subnode_offset
+                0x000000004a189130                fdt_first_property_offset
+                0x000000004a189168                fdt_next_property_offset
+                0x000000004a18927c                fdt_get_property_by_offset
+                0x000000004a1892bc                fdt_get_property_namelen
+                0x000000004a189300                fdt_get_property
+                0x000000004a18934c                fdt_getprop_namelen
+                0x000000004a1893b8                fdt_getprop_by_offset
+                0x000000004a189470                fdt_getprop
+                0x000000004a1894bc                fdt_get_phandle
+                0x000000004a189538                fdt_find_max_phandle
+                0x000000004a1895b8                fdt_generate_phandle
+                0x000000004a189600                fdt_get_alias_namelen
+                0x000000004a189680                fdt_path_offset_namelen
+                0x000000004a189788                fdt_path_offset
+                0x000000004a1897bc                fdt_get_alias
+                0x000000004a1897f0                fdt_get_symbol_namelen
+                0x000000004a189854                fdt_get_symbol
+                0x000000004a189888                fdt_get_path
+                0x000000004a1899f4                fdt_supernode_atdepth_offset
+                0x000000004a189ab8                fdt_node_depth
+                0x000000004a189ae8                fdt_parent_offset
+                0x000000004a189b2c                fdt_node_offset_by_prop_value
+                0x000000004a189be0                fdt_node_offset_by_phandle
+                0x000000004a189c64                fdt_stringlist_contains
+                0x000000004a189cfc                fdt_stringlist_count
+                0x000000004a189d74                fdt_stringlist_search
+                0x000000004a189e2c                fdt_stringlist_get
+                0x000000004a189edc                fdt_node_check_compatible
+                0x000000004a189f20                fdt_node_offset_by_compatible
+                0x000000004a189f8c                fdt_check_full
+
+.iplt           0x000000004a18a0dc        0x0
+ .iplt          0x000000004a18a0dc        0x0 /tmp/ccPmlk0q.o
+
+.rodata         0x000000004a18a0e0       0x92
+ *(.rodata .rodata.*)
+ .rodata.str1.1
+                0x000000004a18a0e0       0x92 /tmp/ccMT3wMu.o
+                                         0x6e (size before relaxing)
+ .rodata.str1.1
+                0x000000004a18a172        0x0 /tmp/ccFUlALx.o
+                                         0x37 (size before relaxing)
+
+.rela.dyn       0x000000004a18a178        0x0
+ .rela.text.boot
+                0x000000004a18a178        0x0 /tmp/ccPmlk0q.o
+ .rela.iplt     0x000000004a18a178        0x0 /tmp/ccPmlk0q.o
+
+.data           0x000000004a18a178        0x0
+ *(.data .data.*)
+ .data          0x000000004a18a178        0x0 /tmp/ccPmlk0q.o
+ .data          0x000000004a18a178        0x0 /tmp/ccMT3wMu.o
+ .data          0x000000004a18a178        0x0 /tmp/ccuBn3j8.o
+ .data          0x000000004a18a178        0x0 /tmp/ccHb3hCS.o
+ .data          0x000000004a18a178        0x0 /tmp/ccFUlALx.o
+
+.igot.plt       0x000000004a18a178        0x0
+ .igot.plt      0x000000004a18a178        0x0 /tmp/ccPmlk0q.o
+
+.bss            0x000000004a18a180     0x4000
+                0x000000004a18a180                __bss_start = .
+ *(.bss .bss.*)
+ .bss           0x000000004a18a180        0x0 /tmp/ccPmlk0q.o
+ .bss           0x000000004a18a180        0x0 /tmp/ccMT3wMu.o
+ .bss           0x000000004a18a180        0x0 /tmp/ccuBn3j8.o
+ .bss           0x000000004a18a180        0x0 /tmp/ccHb3hCS.o
+ .bss           0x000000004a18a180        0x0 /tmp/ccFUlALx.o
+ *(COMMON)
+                0x000000004a18a180                . = ALIGN (0x10)
+                0x000000004a18a180                __stack_bottom = .
+                0x000000004a18e180                . = (. + 0x4000)
+ *fill*         0x000000004a18a180     0x4000 
+                0x000000004a18e180                __stack_top = .
+                0x000000004a18e180                __bss_end = .
+                0x000000004a18e180                _image_end = .
+
+/DISCARD/
+ *(.comment)
+ *(.note*)
+ *(.eh_frame*)
+ *(.interp)
+ *(.dynsym)
+ *(.dynstr)
+ *(.dynamic)
+ *(.gnu*)
+OUTPUT(/work/sbe1v1k-uboot-wiro-webfix1.5-work-20261017-a/chainloader/sbe1v1k-chainloader-shim.elf elf64-littleaarch64)
+LOAD linker stubs

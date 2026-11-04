@@ -1,0 +1,9 @@
+build/
+bak/
+*.log
+*.itb
+*.bin
+*.o
+*.elf
+payload.bin
+shim.bin
