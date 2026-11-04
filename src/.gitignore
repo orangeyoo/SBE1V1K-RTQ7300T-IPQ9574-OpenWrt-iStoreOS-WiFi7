@@ -142,3 +142,11 @@ __pycache__
 
 # Clang's compilation database file
 /compile_commands.json
+u-boot
+u-boot-*
+System.map
+.config
+include/config/
+include/generated/
+dts/*.dtb
+test/*/__pycache__/
