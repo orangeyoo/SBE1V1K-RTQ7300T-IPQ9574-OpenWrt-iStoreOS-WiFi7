@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regenerate fsdata_xr1710g.c from htdocs/ in lwIP makefsdata format.
+"""Regenerate fsdata_sbe1v1k.c from htdocs/ in lwIP makefsdata format.
 
 Matches the existing file layout: raw file data (no embedded HTTP
 headers, LWIP_HTTPD_DYNAMIC_HEADERS builds them), flags 0, file name
@@ -9,7 +9,7 @@ import argparse
 import os
 
 HTDOCS = os.path.join(os.path.dirname(__file__), "htdocs")
-OUT = os.path.join(os.path.dirname(__file__), "fsdata_xr1710g.c")
+OUT = os.path.join(os.path.dirname(__file__), "fsdata_sbe1v1k.c")
 
 HEADER = '''#include "lwip/apps/fs.h"
 #include "lwip/def.h"
@@ -99,7 +99,7 @@ def main(argv=None):
     parser.add_argument(
         "--check",
         action="store_true",
-        help="fail if fsdata_xr1710g.c is not the deterministic generated output",
+        help="fail if fsdata_sbe1v1k.c is not the deterministic generated output",
     )
     args = parser.parse_args(argv)
     rendered, file_count = render_fsdata()

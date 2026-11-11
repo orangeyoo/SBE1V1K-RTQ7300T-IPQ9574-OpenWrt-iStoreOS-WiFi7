@@ -7,3 +7,4 @@ bak/
 *.elf
 payload.bin
 shim.bin
+out-*/
