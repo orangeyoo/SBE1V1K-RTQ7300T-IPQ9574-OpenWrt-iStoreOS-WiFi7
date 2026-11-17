@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>SBE1V1K U-Boot 2026.08 Wiro-Orangeyoo-webfix1.9b</title>
+<title>SBE1V1K U-Boot 2026.08 Wiro-Orangeyoo-webfix1.9c</title>
 <style>
 :root{
   color-scheme:dark;
@@ -151,6 +151,55 @@ h1{font-size:28px;line-height:1.3;font-weight:600;margin:0;letter-spacing:-.5px}
 .progress-section+.warning{margin-top:14px}
 .nav-button.active:hover:not(:disabled){color:var(--red-b);background:linear-gradient(90deg,rgba(255,46,76,.12),rgba(255,46,76,.02))}
 @media(max-width:700px){.progress-section{padding:18px 16px}.progress-percent{font-size:20px}.progress-track{height:10px}}
+
+/* webfix1.9c visual refresh */
+:root{--card:rgba(17,19,27,.86);--card2:rgba(23,26,36,.92);--radius:14px}
+body{font-size:13.5px;background:#05060A radial-gradient(1200px 600px at 100% -10%,rgba(176,14,36,.16),transparent 60%) fixed}
+.sidebar{background:linear-gradient(180deg,rgba(14,15,21,.96),rgba(7,8,12,.96));padding:28px 14px 20px}
+.brand{padding-bottom:22px}
+.nav{gap:4px}
+.nav-button{min-height:46px;border-radius:10px;padding:10px 12px;font-size:13.5px}
+.nav-button.active{background:linear-gradient(90deg,rgba(255,46,76,.18),rgba(255,46,76,.03));color:#fff}
+.nav-button.active .nav-icon{color:var(--red-b)}
+.nav-button.active:before{left:-14px;top:11px;bottom:11px;width:3px;border-radius:2px}
+.nav-text{white-space:nowrap}
+.nav-badge{margin-left:auto;padding:1px 7px;border-radius:999px;font-size:10px;line-height:18px;color:#1a0d00;background:var(--amber);font-weight:600}
+.side-note{border-left:2px solid var(--red-d);margin:28px 6px 20px}
+.side-meta strong{font-size:14px}
+.main{padding:28px 40px 24px}
+.main-inner{max-width:1120px}
+.topbar{margin-bottom:22px;padding-bottom:18px;border-bottom:1px solid var(--line)}
+.topbar-title{font-size:20px}
+.surface{border-radius:var(--radius);background:var(--card);box-shadow:0 20px 60px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.04)}
+.surface-head{padding:26px 30px;background:linear-gradient(110deg,rgba(255,46,76,.09),transparent 55%)}
+h1{font-size:26px}
+.state{border-radius:999px;padding:4px 14px;min-height:28px}
+.facts{margin:20px 30px 0;padding:16px 18px;border:1px solid var(--line);border-radius:12px;background:var(--card2);gap:16px}
+.fact-label{font-size:11px;letter-spacing:.5px}
+.fact-value{font-size:13px}
+.workspace{padding:22px 30px 28px}
+.file-picker{border-radius:12px;min-height:150px;background:rgba(255,255,255,.025);transition:border-color .15s,background .15s}
+.file-picker:hover{border-color:rgba(255,107,122,.55);background:rgba(255,46,76,.04)}
+.choose-button{border-radius:8px;padding:7px 16px}
+.warning{border-radius:12px;padding:14px 16px}
+.primary-button,.danger-button{min-height:46px;border-radius:10px;padding:10px 26px;font-size:13px;letter-spacing:.3px;box-shadow:0 8px 22px rgba(255,46,76,.25)}
+.primary-button:disabled,.danger-button:disabled{box-shadow:none}
+.danger-button{box-shadow:none}
+.progress-section{border-radius:12px}
+.partition-scroll{border-radius:12px;background:rgba(0,0,0,.18)}
+.partition-row{grid-template-columns:1.3fr 1fr .9fr 1.4fr}
+.partition-row:not(.header):hover{background:rgba(255,255,255,.025)}
+.migration{padding:18px;border:1px solid rgba(255,46,76,.22);border-radius:12px;background:rgba(255,46,76,.04)}
+.confirm-input,.partition-select{border-radius:10px;font-family:Consolas,"Cascadia Mono",monospace,var(--uf)}
+.layout-banner{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:14px;align-items:center;margin:20px 30px 0;padding:14px 16px;border:1px solid rgba(255,176,32,.35);border-radius:12px;background:linear-gradient(110deg,rgba(255,176,32,.12),rgba(255,176,32,.03))}
+.layout-banner-mark{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:700;color:#1a0d00;background:var(--amber)}
+.layout-banner strong{color:var(--amber);font-size:13px;font-weight:600}
+.layout-banner p{margin:3px 0 0;color:#D9CBB2;font-size:12px}
+.ghost-button{min-height:38px;padding:7px 16px;border-radius:9px;border:1px solid rgba(255,176,32,.5);background:transparent;color:var(--amber);font-size:12px;font-weight:600;white-space:nowrap}
+.ghost-button:hover:not(:disabled){background:rgba(255,176,32,.12)}
+.footer{padding-top:16px}
+@media(max-width:980px){.facts{margin:16px 20px 0}.layout-banner{margin:16px 20px 0}.workspace{padding:20px}}
+@media(max-width:700px){.main{padding:18px 14px}.layout-banner{grid-template-columns:28px minmax(0,1fr)}.layout-banner .ghost-button{grid-column:1/-1}.facts{grid-template-columns:1fr;margin:14px 14px 0}}
 </style>
 </head>
 <body>
@@ -176,6 +225,7 @@ h1{font-size:28px;line-height:1.3;font-weight:600;margin:0;letter-spacing:-.5px}
     <nav class="nav" id="recovery-nav" aria-label="恢复操作">
       <button class="nav-button active" type="button" data-view="firmware" aria-current="page"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3m-4 4 4-4 4 4M4 14v6h16v-6"/></svg><span class="nav-text" id="nav-firmware">固件</span></button>
       <button class="nav-button" type="button" data-view="uboot"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1"/><path d="M9 2v4m6-4v4M9 18v4m6-4v4M2 9h4m-4 6h4m12-6h4m-4 6h4"/></svg><span class="nav-text" id="nav-uboot">引导</span></button>
+      <button class="nav-button" type="button" data-view="layout"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M3 9h18M9 9v11"/></svg><span class="nav-text" id="nav-layout">分区</span><span class="nav-badge" id="nav-layout-badge" hidden>需重建</span></button>
       <button class="nav-button" type="button" data-view="backup"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 15v6h16v-6"/></svg><span class="nav-text" id="nav-backup">备份</span></button>
     </nav>
     <p class="side-note" id="side-note">操作前备份重要数据。恢复期间保持供电与有线连接。</p>
@@ -189,7 +239,7 @@ h1{font-size:28px;line-height:1.3;font-weight:600;margin:0;letter-spacing:-.5px}
     <div class="main-inner">
       <header class="topbar">
         <div>
-          <p class="topbar-label">WIRO · U-BOOT 1.5</p>
+          <p class="topbar-label">WIRO · U-BOOT RECOVERY</p>
           <p class="topbar-title" id="topbar-title">恢复</p>
         </div>
         <div class="endpoint"><span id="endpoint-label">端点</span><strong>192.168.255.1</strong></div>
@@ -204,6 +254,15 @@ h1{font-size:28px;line-height:1.3;font-weight:600;margin:0;letter-spacing:-.5px}
           </div>
           <span class="state" id="state" data-tone="idle">空闲</span>
         </header>
+
+        <div class="layout-banner" id="layout-banner" hidden>
+          <span class="layout-banner-mark">!</span>
+          <div class="layout-banner-text">
+            <strong id="layout-banner-title">检测到旧分区布局</strong>
+            <p id="layout-banner-copy">这台设备的分区不是 Wiro 完整布局（常见于从其它 U-Boot 升级）。直接上传固件会先自动重建；也可以先到「分区」页手动重建。</p>
+          </div>
+          <button class="ghost-button" id="layout-banner-button" type="button">前往分区页</button>
+        </div>
 
         <div class="facts" id="facts">
           <div class="fact"><span class="fact-label" id="target-label">目标</span><span class="fact-value" id="target-value">kernel + rootfs</span></div>
@@ -316,7 +375,7 @@ h1{font-size:28px;line-height:1.3;font-weight:600;margin:0;letter-spacing:-.5px}
             <p class="progress-caution" id="progress-caution">以设备返回状态为准。写入或擦除时，请勿断电、刷新或关闭此页面。</p>
         </section>
       </section>
-      <footer class="footer" id="footer-version">SBE1V1K U-Boot 2026.08 Wiro-Orangeyoo-webfix1.9b</footer>
+      <footer class="footer" id="footer-version">SBE1V1K U-Boot 2026.08 Wiro-Orangeyoo-webfix1.9c</footer>
     </div>
   </main>
 </div>
@@ -324,7 +383,7 @@ h1{font-size:28px;line-height:1.3;font-weight:600;margin:0;letter-spacing:-.5px}
 <script>
 var connectionState="pending";
 var uiLanguage="zh";
-var uiVersion="SBE1V1K U-Boot 2026.08 Wiro-Orangeyoo-webfix1.9b";
+var uiVersion="SBE1V1K U-Boot 2026.08 Wiro-Orangeyoo-webfix1.9c";
 var languageSelect=document.getElementById("language-select");
 var languagePairs={
   "恢复控制台 / Recovery Console":["恢复控制台","Recovery Console"],
@@ -334,6 +393,40 @@ var languagePairs={
   "引导 / Chainloader":["引导","Chainloader"],
   "引导 / P25":["引导 / P25","Chainloader / P25"],
   "分区 / eMMC layout":["分区","eMMC layout"],
+  "。已自动重试仍未成功，请刷新页面重试。/ Automatic retries failed. Refresh the page and try again.":["。已自动重试仍未成功，请刷新页面重试。","Automatic retries failed. Refresh the page and try again."],
+  "上传已确认，正在写入 eMMC，切勿断电。设备将自动重启。/ Upload confirmed; writing eMMC. Do not power off - the device reboots automatically.":["上传已确认，正在写入 eMMC，切勿断电。设备将自动重启。","Upload confirmed; writing eMMC. Do not power off - the device reboots automatically."],
+  "上传连接中断，驱动会在 5 秒内自动重试。/ Upload connection interrupted; the driver retries automatically within 5 seconds.":["上传连接中断，驱动会在 5 秒内自动重试。","Upload connection interrupted; the driver retries automatically within 5 seconds."],
+  "与设备的连接中断。请检查网线，刷新页面后重新上传。/ Connection lost. Check the cable, refresh the page and upload again.":["与设备的连接中断。请检查网线，刷新页面后重新上传。","Connection lost. Check the cable, refresh the page and upload again."],
+  "写入失败，请重试。/ Flashing failed. Please retry.":["写入失败，请重试。","Flashing failed. Please retry."],
+  "刷写完成，设备已就绪。/ Flash complete; the device is ready.":["刷写完成，设备已就绪。","Flash complete; the device is ready."],
+  "服务器拒绝清空请求，请检查串口。/ The server rejected the clean request. Review the serial console.":["服务器拒绝清空请求，请检查串口。","The server rejected the clean request. Review the serial console."],
+  "正在将镜像缓存到设备 RAM，上传完成后自动开始写入。/ Buffering the image into device RAM; flashing starts automatically when done.":["正在将镜像缓存到设备 RAM，上传完成后自动开始写入。","Buffering the image into device RAM; flashing starts automatically when done."],
+  "正在清空 eMMC 并校验（约 16 秒）。/ Clearing and verifying eMMC (~16s).":["正在清空 eMMC 并校验（约 16 秒）。","Clearing and verifying eMMC (~16s)."],
+  "正在自动上传固件；网络窗口恢复后会自动成功。/ Uploading automatically; the attempt succeeds once the device network window recovers.":["正在自动上传固件；网络窗口恢复后会自动成功。","Uploading automatically; the attempt succeeds once the device network window recovers."],
+  "正在自动清空 eMMC 并校验（约 16 秒），完成后自动开始刷写。/ Automatically clearing and verifying eMMC (~16s), then flashing starts.":["正在自动清空 eMMC 并校验（约 16 秒），完成后自动开始刷写。","Automatically clearing and verifying eMMC (~16s), then flashing starts."],
+  "清盘完成。正在自动上传固件（网络恢复窗口内自动重试，无需操作）。/ Clean complete. Uploading the firmware automatically (retries ride out the network recovery window).":["清盘完成。正在自动上传固件（网络恢复窗口内自动重试，无需操作）。","Clean complete. Uploading the firmware automatically (retries ride out the network recovery window)."],
+  "清空完成。正在准备 P26/P27 并流式写入固件。/ Clean complete. Preparing P26/P27 and streaming the firmware.":["清空完成。正在准备 P26/P27 并流式写入固件。","Clean complete. Preparing P26/P27 and streaming the firmware."],
+  "点击上传后自动清空 eMMC 并刷写固件。/ Clicking upload automatically clears eMMC and flashes the firmware.":["点击上传后自动清空 eMMC 并刷写固件。","Clicking upload automatically clears eMMC and flashes the firmware."],
+  "点击上传固件后会自动清空 eMMC（约 16 秒）并刷写。/ Clicking upload automatically clears eMMC (~16s) and flashes the firmware.":["点击上传固件后会自动清空 eMMC（约 16 秒）并刷写。","Clicking upload automatically clears eMMC (~16s) and flashes the firmware."],
+  "点击上传固件后会自动清空 eMMC（约 16 秒）并刷写。/ Clicking upload automatically clears eMMC (~16s) and then flashes the firmware.":["点击上传固件后会自动清空 eMMC（约 16 秒）并刷写。","Clicking upload automatically clears eMMC (~16s) and then flashes the firmware."],
+  "自动上传多次未成功，请刷新页面重试。/ Automatic upload attempts failed. Refresh the page and try again.":["自动上传多次未成功，请刷新页面重试。","Automatic upload attempts failed. Refresh the page and try again."],
+  "设备暂未就绪，驱动会自动重试。/ Device not ready yet; the driver retries automatically.":["设备暂未就绪，驱动会自动重试。","Device not ready yet; the driver retries automatically."],
+  "设备网络正在从清盘写入中恢复，20 秒后自动从头重试（重新清空+刷写）。/ The device network is recovering from the clean write; retrying automatically from the clean step in 20 seconds.":["设备网络正在从清盘写入中恢复，20 秒后自动从头重试（重新清空+刷写）。","The device network is recovering from the clean write; retrying automatically from the clean step in 20 seconds."],
+  "选择 full-layout sysupgrade tar 或匹配的 32 MiB 内核填充原始恢复镜像；点击上传将自动清空 eMMC 后刷写。/ Select a full-layout sysupgrade tar or matching 32 MiB-padded raw recovery image; uploading automatically clears eMMC first.":["选择 full-layout sysupgrade tar 或匹配的 32 MiB 内核填充原始恢复镜像；点击上传将自动清空 eMMC 后刷写。","Select a full-layout sysupgrade tar or matching 32 MiB-padded raw recovery image; uploading automatically clears eMMC first."],
+  "镜像已完整写入，设备正在重启；约 1 分钟后通过 192.168.30.1 访问（root/password）。/ Image fully written. The device is rebooting; reach it at 192.168.30.1 in about a minute.":["镜像已完整写入，设备正在重启；约 1 分钟后通过 192.168.30.1 访问（root/password）。","Image fully written. The device is rebooting; reach it at 192.168.30.1 in about a minute."],
+  "镜像已确认写入，设备已自动重启；约 1 分钟后通过 192.168.30.1 访问（root/password）。/ Image confirmed written and the device rebooted. Reach it at 192.168.30.1 in about a minute (root/password).":["镜像已确认写入，设备已自动重启；约 1 分钟后通过 192.168.30.1 访问（root/password）。","Image confirmed written and the device rebooted. Reach it at 192.168.30.1 in about a minute (root/password)."],
+  "上传未送达服务器 / The upload never reached the device":["上传未送达服务器","The upload never reached the device"],
+  "刷写中 / Flashing":["刷写中","Flashing"],
+  "擦除请求中断 / The erase request was interrupted":["擦除请求中断","The erase request was interrupted"],
+  "清空中 / Cleaning":["清空中","Cleaning"],
+  "清空失败 / Clean failed":["清空失败","Clean failed"],
+  "清空请求中断 / The clean request was interrupted":["清空请求中断","The clean request was interrupted"],
+  "连接中断 / Connection lost":["连接中断","Connection lost"],
+  "检测到旧分区布局（例如其它 U-Boot 留下的）。直接选择固件上传即可：会先自动清空 eMMC 并重建分区，再刷写。/ Legacy partition layout detected (e.g. left by another U-Boot). Just select the firmware and upload: eMMC is cleared and the layout rebuilt automatically before flashing.":["检测到旧分区布局（例如其它 U-Boot 留下的）。直接选择固件上传即可：会先自动清空 eMMC 并重建分区，再刷写。","Legacy partition layout detected (e.g. left by another U-Boot). Just select the firmware and upload: eMMC is cleared and the layout rebuilt automatically before flashing."],
+  "点击上传后会清空 P25 起的全部旧系统和数据，重建为完整布局后刷写（约 20 秒清盘）。P1-P24 引导链与射频校准先校验、保留不动。/ Uploading erases the old system and data from P25 on, rebuilds the full layout, then flashes (~20s clean). P1-P24 boot chain and calibration are verified and kept.":["点击上传后会清空 P25 起的全部旧系统和数据，重建为完整布局后刷写（约 20 秒清盘）。P1-P24 引导链与射频校准先校验、保留不动。","Uploading erases the old system and data from P25 on, rebuilds the full layout, then flashes (~20s clean). P1-P24 boot chain and calibration are verified and kept."],
+  "清盘后：前 32 MiB → P26 kernel；其余 → P27 rootfs；P28 为空。/ After the clean: first 32 MiB → P26 kernel; rest → P27 rootfs; P28 starts empty.":["清盘后：前 32 MiB → P26 kernel；其余 → P27 rootfs；P28 为空。","After the clean: first 32 MiB → P26 kernel; rest → P27 rootfs; P28 starts empty."],
+  "检测到旧分区布局（例如其它 U-Boot 留下的）。请先在「固件」页上传固件，会自动清空 eMMC 并重建分区，之后即可更换引导。/ Legacy partition layout detected (e.g. left by another U-Boot). Upload firmware on the Firmware page first; it clears eMMC and rebuilds the layout, after which the chainloader can be replaced.":["检测到旧分区布局（例如其它 U-Boot 留下的）。请先在「固件」页上传固件，会自动清空 eMMC 并重建分区，之后即可更换引导。","Legacy partition layout detected (e.g. left by another U-Boot). Upload firmware on the Firmware page first; it clears eMMC and rebuilds the layout, after which the chainloader can be replaced."],
+  "旧布局 → 自动重建为 P26 内核 + P27 根文件系统 / Legacy layout → rebuilt as P26 kernel + P27 rootfs":["旧布局 → 自动重建为 P26 内核 + P27 根文件系统","Legacy layout → rebuilt as P26 kernel + P27 rootfs"],
   "分区 / Partition":["分区","Partition"],
   "备份 / Backup":["备份","Backup"],
   "操作 / Operations":["操作","Operations"],
@@ -544,6 +637,10 @@ function applyLanguage(){
   setUiText("nav-uboot","引导 / Chainloader");
   setUiText("nav-layout","分区 / eMMC layout");
   setUiText("nav-backup","备份 / Backup");
+  setUiText("nav-layout-badge",localized("需重建","Rebuild"));
+  setUiText("layout-banner-title",localized("检测到旧分区布局","Legacy partition layout detected"));
+  setUiText("layout-banner-copy",localized("这台设备的分区不是 Wiro 完整布局（常见于从其它 U-Boot 升级）。直接上传固件会先自动重建；也可以先到「分区」页手动重建。","This device is not on the Wiro full layout (common after upgrading from another U-Boot). Uploading firmware rebuilds it automatically; you can also rebuild it on the eMMC layout page first."));
+  setUiText("layout-banner-button",localized("前往分区页","Open eMMC layout"));
   setUiText("endpoint-label","端点 / Endpoint");
   setUiText("topbar-title","恢复控制台 / Recovery Console");
   setUiText("language-label","语言 / Language");
@@ -697,6 +794,7 @@ var fileName=document.getElementById("file-name");
 var fileSize=document.getElementById("file-size");
 var fileHelp=document.getElementById("file-help");
 var uploadButton=document.getElementById("upload-button");
+document.getElementById("layout-banner-button").addEventListener("click",function(){if(!busy)setView("layout")});
 var confirmInput=document.getElementById("confirm-input");
 var repartitionButton=document.getElementById("repartition-button");
 var layoutSelect=document.getElementById("layout-select");
@@ -734,15 +832,24 @@ function configureActiveLayout(layout,kernelPad,maxSize){
     profiles.uboot.target="P25 引导加载器 / P25 chainloader";
     profiles.uboot.warning="完整 FIT 会先暂存并验证，再擦除 P25 chainloader；最终写入时切勿断电。/ The complete FIT is staged and verified before P25 chainloader is erased. Do not power off during the final write.";
   }else{
-    profiles.firmware.target="需要完整布局 / Full layout required";
+    profiles.firmware.target="旧布局 → 自动重建为 P26 内核 + P27 根文件系统 / Legacy layout → rebuilt as P26 kernel + P27 rootfs";
     profiles.firmware.limit=localized("最大 "+formatBytes(firmwareMax),"Up to "+formatBytes(firmwareMax));
-    profiles.firmware.help="上传固件前请先在 eMMC 分区页应用完整全新安装。/ Apply Full clean install in eMMC layout before uploading firmware.";
-    profiles.firmware.warning="检测到旧或未知布局；在 P25-P28 重建为完整全新布局前，禁止上传固件。/ A legacy or unknown layout is detected. Firmware upload is blocked until P25-P28 are rebuilt as a full clean layout.";
-    profiles.firmware.note="旧布局仅供只读检测，不保留旧尾部或用户数据。/ Legacy layouts are read-only; no old tail or user data is preserved.";
+    profiles.firmware.help="检测到旧分区布局（例如其它 U-Boot 留下的）。直接选择固件上传即可：会先自动清空 eMMC 并重建分区，再刷写。/ Legacy partition layout detected (e.g. left by another U-Boot). Just select the firmware and upload: eMMC is cleared and the layout rebuilt automatically before flashing.";
+    profiles.firmware.warning="点击上传后会清空 P25 起的全部旧系统和数据，重建为完整布局后刷写（约 20 秒清盘）。P1-P24 引导链与射频校准先校验、保留不动。/ Uploading erases the old system and data from P25 on, rebuilds the full layout, then flashes (~20s clean). P1-P24 boot chain and calibration are verified and kept.";
+    profiles.firmware.note="清盘后：前 32 MiB → P26 kernel；其余 → P27 rootfs；P28 为空。/ After the clean: first 32 MiB → P26 kernel; rest → P27 rootfs; P28 starts empty.";
     profiles.uboot.target="需要完整布局 / Full layout required";
     profiles.uboot.warning="上传 chainloader 前必须先应用完整全新布局。/ Apply the full clean layout before uploading a chainloader.";
   }
+  renderLayoutNotice();
   if(selectedFile)validateFile();
+}
+
+function renderLayoutNotice(){
+  var legacy=activeDiskLayout!=="full";
+  var banner=document.getElementById("layout-banner");
+  var badge=document.getElementById("nav-layout-badge");
+  if(badge)badge.hidden=!legacy;
+  if(banner)banner.hidden=!legacy||activeView==="layout"||activeView==="backup";
 }
 
 function updateLayoutSelection(){
@@ -827,8 +934,7 @@ function fileError(){
   if(selectedFileFormat==="pending")return"";
   if(selectedFileFormat==="unknown")return"镜像必须是基于 FIT 的原始镜像或 OpenWrt sysupgrade tar。/ Image must be a FIT-based raw image or an OpenWrt sysupgrade tar.";
   if(activeView==="firmware"&&selectedFileFormat==="raw"&&selectedRawLayout==="unknown")return"原始固件在受支持的布局边界没有 SquashFS。/ Raw firmware has no SquashFS at a supported layout boundary.";
-  if(activeView==="firmware"&&activeDiskLayout!=="full")return"请先应用完整全新布局；旧布局禁止写入固件。/ Apply Full clean install before uploading firmware; legacy layouts are not writable.";
-  if(activeView==="uboot"&&activeDiskLayout!=="full")return"请先应用完整全新布局；旧或未知布局禁止写入 chainloader。/ Apply Full clean install before uploading a chainloader; legacy or unknown layouts are not writable.";
+  if(activeView==="uboot"&&activeDiskLayout!=="full")return"检测到旧分区布局（例如其它 U-Boot 留下的）。请先在「固件」页上传固件，会自动清空 eMMC 并重建分区，之后即可更换引导。/ Legacy partition layout detected (e.g. left by another U-Boot). Upload firmware on the Firmware page first; it clears eMMC and rebuilds the layout, after which the chainloader can be replaced.";
   if(activeView==="firmware"&&selectedFileFormat==="raw"){
     if(selectedRawLayout!=="kernel32")return"原始固件必须使用 full-layout 的 32 MiB 内核边界。/ Raw firmware must use the full-layout 32 MiB kernel boundary.";
   }
@@ -1034,6 +1140,7 @@ function setView(view){
   document.getElementById("backup-view").hidden=!backup;
   document.getElementById("progress-section").hidden=backup;
   document.getElementById("row-upload").hidden=layout;
+  if(typeof renderLayoutNotice==="function")renderLayoutNotice();
   resetProgress();
   if(upload){
     fileHelp.textContent=uiText(p.help);
@@ -1105,7 +1212,7 @@ async function pollStatus(epoch){
       sendUpload();
     }else if(data.in_progress){
       updateServerProgress(data);
-    }else if(data.ok&&uploadStarted){
+    }else if(data.ok&&(uploadStarted||activeView==="layout")){
       pollOutcome=1;
       stopPolling();
       if(activeView!=="layout")setProgress("upload",100,"complete");
@@ -1340,6 +1447,7 @@ function pollCleanThenUpload(epoch){
         clearInterval(cleanTimer);
         setProgress("clean",100,"complete");
         document.getElementById("clean-percent").textContent="完成";
+        if(activeDiskLayout!=="full")configureActiveLayout("full",32*1024*1024,firmwareMax);
         enterUploadRetryLoop(epoch);
       }else if(data.error){
         clearInterval(cleanTimer);
