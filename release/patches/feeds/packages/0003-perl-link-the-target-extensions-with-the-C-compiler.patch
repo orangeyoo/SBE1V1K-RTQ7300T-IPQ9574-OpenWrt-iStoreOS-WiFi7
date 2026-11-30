@@ -1,0 +1,27 @@
+From: build-fix <build-fix@local>
+Subject: [PATCH] perl: link the target extensions with the C compiler
+
+Inside the OpenWrt build, LD reaches perl's extension Makefiles as
+$(TARGET_LD) (ld.bfd) and overrides MakeMaker's LD (the C compiler, as
+in config.sh). LDDLFLAGS carries compiler-driver options (-fuse-ld=bfd,
+-DPIC, -specs=...), so linking dist/IO/IO.so fails with
+"ld.bfd: unrecognized option '-DPIC'". Pass the compiler as LD
+explicitly; a plain "make" in the build tree already links with it.
+---
+ lang/perl/Makefile | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/lang/perl/Makefile b/lang/perl/Makefile
+--- a/lang/perl/Makefile
++++ b/lang/perl/Makefile
+@@ -122,7 +122,9 @@ define Build/Compile
+ 	# Build serially: with parallel make, module pm_to_blib copies into lib/
+ 	# race other modules' Makefile.PL runs, which then load a partially
+ 	# written module and abort ("File/Path.pm did not return a true value").
+-	+$(MAKE) -j1 -C $(PKG_BUILD_DIR)
++	# LD is the compiler driver, as in config.sh; the inherited
++	# $(TARGET_LD) cannot take LDDLFLAGS (-DPIC, -specs=...).
++	+$(MAKE) -j1 -C $(PKG_BUILD_DIR) LD="$(TARGET_CC)"
+ endef
+ 
+ ifeq ($(CONFIG_arc),)

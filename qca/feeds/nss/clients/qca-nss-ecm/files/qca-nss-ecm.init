@@ -230,6 +230,16 @@ start() {
 
 	# If UDP classifier is present, start it.
 	[ -f /etc/init.d/udp-clf ] && /etc/init.d/udp-clf start
+
+	# Orangeyoo SBE1V1K: SFE fast_xmit hands accelerated packets straight to
+	# the egress netdev and loses 802.11s mesh backhaul traffic, so
+	# sbe-mesh-accel keeps it off. The knob is a module variable that is back
+	# at its default (1) whenever ecm is loaded again: a plain
+	# "/etc/init.d/qca-nss-ecm restart" stalled the mesh until the next
+	# reboot. Re-apply it on every start.
+	if [ -x /etc/init.d/sbe-mesh-accel ]; then
+		/etc/init.d/sbe-mesh-accel start
+	fi
 }
 
 stop() {

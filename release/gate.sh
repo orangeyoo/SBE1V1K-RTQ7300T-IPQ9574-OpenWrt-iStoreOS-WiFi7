@@ -64,25 +64,39 @@ release/check-dl.sh > "$W/dl.txt" 2>&1; res "G2c dl archives match pins" $?
 diff -q release/pins/feeds.lock "$OUT/manifest/pins/feeds.lock" > /dev/null; res "G2d pins archived with artifacts" $?
 
 # ---- G3 -------------------------------------------------------------------
+# Capture the verdict before building the message. A command substitution in
+# res's first argument runs first and leaves $? set to grep's exit status,
+# so "res "... $(grep -c ...) ..." $?" reported PASS for any verify.txt
+# holding at least one PASS line (up to 1.1.3).
 [ -f "$OUT/verify.txt" ] && ! grep -q '^FAIL' "$OUT/verify.txt" && [ "$(grep -c '^PASS' "$OUT/verify.txt")" -ge 22 ]
-res "G3 image verification ($(grep -c '^PASS' "$OUT/verify.txt" 2>/dev/null) PASS)" $?
+g3=$?
+np=$(grep -c '^PASS' "$OUT/verify.txt" 2>/dev/null)
+res "G3 image verification (${np:-0} PASS)" "$g3"
 
 # ---- G4 -------------------------------------------------------------------
-unsquashfs -q -d "$W/r" "$OUT/sbe1v1k-$V-root.squashfs" > /dev/null 2>&1
+# A failed readback leaves only part of the rootfs to scan: it must not
+# count as a clean scan.
+unsquashfs -q -d "$W/r" "$OUT/sbe1v1k-$V-root.squashfs" > /dev/null 2>&1; unsq=$?
 scan_tree $RULES/private.rules "$W/r" rootfs > "$W/g4.txt"
 # raw image: kernel/FIT/dtb strings (rootfs is covered by the readback above)
 strings -a -n 6 "$OUT/sbe1v1k-$V-fit-uImage.itb" > "$W/fit.str"; mkdir -p "$W/s"; mv "$W/fit.str" "$W/s/"
 scan_tree $RULES/private.rules "$W/s" fit >> "$W/g4.txt"
-# tracked sources that end up in images
+# tracked sources that end up in images. The rule patterns go into a file:
+# a list this long makes xargs run several greps, and a process substitution
+# can be read once only, so every grep after the first got an empty rule set.
+# The files of the later batches - everything under target/ - were never
+# scanned (seen 2026-11-29: a comment matching cred.binding passed G4).
+grep -v '^#' $RULES/private.rules | cut -f2 > "$W/rules"
 git ls-files -z package target/linux/feeds/ipq95xx target/linux/feeds/files-6.6 release/config | \
-	xargs -0 grep -EIil -f <(grep -v '^#' $RULES/private.rules | cut -f2) 2>/dev/null | while read -r f; do
+	xargs -0 grep -EIil -f "$W/rules" 2>/dev/null | while read -r f; do
 	grep -v '^#' $RULES/private.rules | while IFS=$'\t' read -r id pat; do
 		grep -EIiq -e "$pat" "$f" || continue
 		allowed "src:/$f" "$id" && continue
 		echo "$id src:/$f :: $(grep -EIio -m1 -e "$pat" "$f" | head -n1 | head -c 80)"
 	done
 done >> "$W/g4.txt"
-n4=$(wc -l < "$W/g4.txt"); [ "$n4" = 0 ]; res "G4 private data scan ($n4 hits)" $?
+n4=$(wc -l < "$W/g4.txt"); [ "$n4" = 0 ] && [ "$unsq" = 0 ]
+res "G4 private data scan ($n4 hits, rootfs readback rc=$unsq)" $?
 sed 's/^/  /' "$W/g4.txt" | head -50
 
 # ---- G5 -------------------------------------------------------------------

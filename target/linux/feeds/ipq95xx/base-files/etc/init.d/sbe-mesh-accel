@@ -6,16 +6,32 @@
 # (iperf3 control reset, HTTPS hangs). With fast_xmit off SFE still
 # accelerates those flows through the normal xmit path. Checked on the
 # two-unit setup 2026-11-13.
+#
+# The knob is a module variable: it is back at 1 whenever ecm is loaded
+# again. /etc/init.d/qca-nss-ecm therefore calls this script on every start
+# as well (a manual ecm restart used to stall the mesh until the next
+# reboot). The script is idempotent: nothing to do while the knob reads 0,
+# and one waiter at a time (boot: S26 through ecm, then S99 here).
 START=99
 
 start() {
+	local lock=/var/run/sbe-mesh-accel.lock knob=/proc/sys/net/ecm/sfe_fast_xmit_enable
+	[ "$(cat "$knob" 2>/dev/null)" = 0 ] && return 0
+	# a lock older than the wait window is what a killed waiter left behind
+	if [ -d "$lock" ]; then
+		[ $(( $(date +%s) - $(date -r "$lock" +%s 2>/dev/null || echo 0) )) -lt 130 ] && return 0
+		rmdir "$lock" 2>/dev/null
+	fi
+	mkdir "$lock" 2>/dev/null || return 0
 	(
 		n=0
-		while [ ! -w /proc/sys/net/ecm/sfe_fast_xmit_enable ] && [ $n -lt 60 ]; do
+		while [ ! -w "$knob" ] && [ $n -lt 60 ]; do
 			sleep 2; n=$((n + 1))
 		done
-		[ -w /proc/sys/net/ecm/sfe_fast_xmit_enable ] || exit 0
-		echo 0 > /proc/sys/net/ecm/sfe_fast_xmit_enable
+		rmdir "$lock"
+		[ -w "$knob" ] || exit 0
+		[ "$(cat "$knob" 2>/dev/null)" = 0 ] && exit 0
+		echo 0 > "$knob"
 		logger -t sbe-mesh-accel "SFE fast_xmit off (802.11s mesh backhaul)"
 	) &
 }

@@ -1,12 +1,14 @@
 include $(TOPDIR)/rules.mk
 PKG_NAME:=orangeyoo-defaults
 PKG_VERSION:=1.0
-PKG_RELEASE:=15
+PKG_RELEASE:=17
 include $(INCLUDE_DIR)/package.mk
 define Package/orangeyoo-defaults
   SECTION:=base
   CATEGORY:=Base system
   TITLE:=Orangeyoo 2.0 factory defaults (LAN 30.1 + per-unit wireless layout)
+  # 99-z-overlay-selfheal formats the overlay partition with mkfs.ext4
+  DEPENDS:=+e2fsprogs
   PKGARCH:=all
 endef
 define Build/Prepare

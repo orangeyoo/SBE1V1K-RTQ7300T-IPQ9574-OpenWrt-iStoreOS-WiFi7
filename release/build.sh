@@ -65,7 +65,10 @@ for spec in \
 	stamp="tmp/.sbe-src-$(echo "$src" | tr / _)"
 	if [ "$(cat "$stamp" 2>/dev/null)" != "$id" ]; then
 		say "$src changed: cleaning $pkg"
-		make "$pkg/clean" > /dev/null 2>&1 || true
+		# A clean that fails must stop the build: the stamp below would
+		# otherwise stop it from ever being retried, and the stale package
+		# would keep shipping.
+		make "$pkg/clean" > /dev/null 2>&1 || die "clean $pkg after a change in $src"
 		echo "$id" > "$stamp"
 	fi
 done
@@ -75,9 +78,22 @@ make -j"$JOBS" download > "$LOG/download.log" 2>&1 || die "download (offline? se
 release/check-dl.sh || die "dl/ content differs from release/pins/dl.sha256"
 # BUILD_LOG=1 keeps a per-package log under logs/package/ so a parallel
 # failure can be diagnosed afterwards (it does not change the image).
-if ! make -j"$JOBS" world BUILD_LOG=1 > "$LOG/world.log" 2>&1; then
-	say "parallel world failed: $(grep -c 'ERROR: ' "$LOG/world.log") package(s); retrying serially"
+# A parallel world now and then trips over a build race - seen 2026-11-29:
+# perl failed in the first pass, ipset in the second, the third went
+# through, and every package builds fine. Retry in parallel before falling
+# back: the serial retry takes hours.
+world=0
+for pass in 1 2 3; do
+	if make -j"$JOBS" world BUILD_LOG=1 > "$LOG/world.log" 2>&1; then
+		world=1
+		break
+	fi
+	say "parallel world failed (pass $pass): $(grep -c 'ERROR: ' "$LOG/world.log") package(s)"
 	grep 'ERROR: ' "$LOG/world.log" | sed 's/^ */[build]   /'
+	cp "$LOG/world.log" "$LOG/world-pass$pass-failed.log"
+done
+if [ "$world" != 1 ]; then
+	say "three parallel passes failed; retrying serially"
 	make -j1 world BUILD_LOG=1 > "$LOG/world-j1.log" 2>&1 || die "world (see $LOG/world-j1.log)"
 fi
 

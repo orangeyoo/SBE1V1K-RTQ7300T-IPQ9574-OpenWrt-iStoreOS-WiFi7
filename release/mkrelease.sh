@@ -68,6 +68,8 @@ chk "C11 WAN gets no TSO/GSO/SG (nss-dp TX wedge)" 'grep -q "ethtool -K eth1 gro
 chk "C12 Argon in theme list + OpenClash clears stale DNS redirect" 'grep -q "luci.themes.Argon=" "$R/etc/uci-defaults/99-istoreos-look" && grep -q stale_redirect "$R/etc/init.d/openclash"'
 chk "C13 2.4G IoT-compatible defaults" 'grep -q "radio0_band0.htmode=.HE20" "$R/usr/sbin/factory-wireless-layout" && grep -q "default_radio0_band0.disassoc_low_ack=.0" "$R/usr/sbin/factory-wireless-layout" && grep -q "encryption=.psk2" "$R/etc/init.d/sbe-wifi-guard"'
 chk "C14 WAN TSO re-applied after WAN ifup" '[ -x "$R/etc/hotplug.d/iface/31-sbe-wan-tso" ] && grep -q "ethtool -K eth1 tso off gso off sg off" "$R/etc/hotplug.d/iface/31-sbe-wan-tso"'
+chk "C15 haproxy sample service disabled on first boot" '[ -x "$R/etc/uci-defaults/97-sbe-sample-services" ] && grep -q "rm -f /etc/rc.d/S??haproxy" "$R/etc/uci-defaults/97-sbe-sample-services"'
+chk "C16 ECM SFE stats sync waits without counting as load" 'grep -q -a "schedule_timeout_idle" "$R/lib/modules/6.6.116/ecm.ko"'
 chk "C5 ath12k + QCN9224 firmware"     '[ -f "$R/lib/firmware/ath12k/QCN92XX/hw1.0/amss.bin" ] && [ -f "$R/lib/firmware/ath12k/QCN92XX/hw1.0/board-2.bin" ]'
 grep '^Package: ' "$R/usr/lib/opkg/status" | sed 's/^Package: //' | LC_ALL=C sort > "$OUT/manifest/packages.txt"
 

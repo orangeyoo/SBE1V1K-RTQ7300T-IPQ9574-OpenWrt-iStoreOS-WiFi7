@@ -197,16 +197,24 @@ end
 
 function istore_backend()
   local pre_uri = http.getenv("REQUEST_URI") or ""
-  if string.find(pre_uri, "nas/disk/status", 1, true) then
+  local disk_status = string.find(pre_uri, "nas/disk/status", 1, true)
+  local docker_status = string.find(pre_uri, "guide/docker/status", 1, true)
+  if disk_status or docker_status then
+    -- Answered here, not by istored, so the check the proxy below relies on
+    -- (the session forwarded as X-Forwarded-Sid) has to be made here: the
+    -- /istore node is a root-level entry without sysauth of its own, and
+    -- up to 1.1.3 these two answers went to anyone who asked.
+    if not get_session() then
+      http.status(401, "Unauthorized")
+      return
+    end
     http.status(200, "OK")
     http.header("Content-Type", "application/json")
-    http.write(stub_disk_status())
-    return
-  end
-  if string.find(pre_uri, "guide/docker/status", 1, true) then
-    http.status(200, "OK")
-    http.header("Content-Type", "application/json")
-    http.write(stub_docker_status())
+    if disk_status then
+      http.write(stub_disk_status())
+    else
+      http.write(stub_docker_status())
+    end
     return
   end
 

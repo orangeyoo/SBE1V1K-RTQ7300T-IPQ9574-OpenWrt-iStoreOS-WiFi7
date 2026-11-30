@@ -1,33 +1,46 @@
 #!/bin/sh
-# Orangeyoo SBE1V1K: serve ath12k per-radio calibration from this unit's
-# own 0:ART partition (GPT label "0:ART", p20 on the 43-partition factory
-# layout).  ath12k requests cal-pci-<domain:bus:dev.func>.bin from the
-# runtime fw.dir; absent files make the loader emit a firmware uevent, and
-# the sysfs fallback (CONFIG_FW_LOADER_USER_HELPER_FALLBACK=y) lets this
-# script stream the block straight from the local partition into the
-# request -- RAM only, no persistent per-unit file is written, so the
-# shipped firmware stays free of unit identity.
+# Orangeyoo SBE1V1K: fallback that serves ath12k per-radio calibration from
+# this unit's own 0:ART partition (GPT label "0:ART", p20).  The primary
+# path is the START=01 writer (sbe1v1k-caldata-lib.sh), which copies the
+# three blocks into the runtime fw.dir before ath12k loads.  Should that
+# file be missing, ath12k asks the firmware loader for
+# cal-pci-<domain:bus:dev.func>.bin; absent files make the loader emit a
+# firmware uevent, and the sysfs fallback (CONFIG_FW_LOADER_USER_HELPER_
+# FALLBACK=y) lets this script stream the block straight from the local
+# partition into the request -- RAM only, no persistent per-unit file is
+# written, so the shipped firmware stays free of unit identity.
 #
-# Radio -> ART block map (see ipq9574-sbe1v1k.dts wifi@0 caldata_offset):
-#   pcie1 0001:01:00.0 (board_id 1)  -> 0x58800, len 0xf800
-#   pcie2 0002:01:00.0 (board_id 4)  -> 0x8a800, len 0x19000
-#   pcie3 0003:01:00.0 (board_id 2)  -> 0xbc800, len 0x18800
+# Radio -> ART block map (see ipq9574-sbe1v1k.dts wifi@0 caldata_offset),
+# each 184320 bytes like the START=01 writer (the OEM QMI caldata size,
+# verified on the unit):
+#   pcie1 0001:01:00.0 (board_id 1)  -> 0x58800
+#   pcie2 0002:01:00.0 (board_id 4)  -> 0x8a800
+#   pcie3 0003:01:00.0 (board_id 2)  -> 0xbc800
 #
 # The sysfs fallback fires for every firmware request that misses on-disk
 # files, so this script exits unless the requested name is one of ours.
+# ath12k builds the request as "<fw.dir>/cal-pci-<addr>.bin"
+# (ath12k_core_create_firmware_path), so FIRMWARE arrives WITH the
+# directory, e.g. "ath12k/QCN92XX/hw1.0/cal-pci-0001:01:00.0.bin". Up to
+# 1.1.3 only the bare file name was matched and this fallback never ran
+# (node check 2026-11-29: driver-style name served 0 bytes).
 
 [ -e /lib/firmware/$FIRMWARE ] && exit 0
 
 . /lib/functions/caldata.sh
 
 case "$FIRMWARE" in
-	cal-pci-0001:01:00.0.bin) offset=0x58800; count=0xf800 ;;
-	cal-pci-0002:01:00.0.bin) offset=0x8a800; count=0x19000 ;;
-	cal-pci-0003:01:00.0.bin) offset=0xbc800; count=0x18800 ;;
+	cal-pci-0001:01:00.0.bin|*/cal-pci-0001:01:00.0.bin) offset=0x58800 ;;
+	cal-pci-0002:01:00.0.bin|*/cal-pci-0002:01:00.0.bin) offset=0x8a800 ;;
+	cal-pci-0003:01:00.0.bin|*/cal-pci-0003:01:00.0.bin) offset=0xbc800 ;;
 	*) exit 0 ;;
 esac
+count=0x2d000
 
-source=$(find_mmc_part "0:ART" mmcblk0)
+# find_mmc_part lives in /lib/functions.sh, which a firmware hotplug script
+# does not have; the partition number is stable on this board.
+source=""
+command -v find_mmc_part >/dev/null 2>&1 && source=$(find_mmc_part "0:ART" mmcblk0 2>/dev/null)
 [ -n "$source" ] || source=/dev/mmcblk0p20
 [ -b "$source" ] || exit 0
 

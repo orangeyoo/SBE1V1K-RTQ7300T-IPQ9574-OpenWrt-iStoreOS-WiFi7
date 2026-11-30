@@ -27,9 +27,12 @@
 static int parse_mac(const char *s, unsigned char *mac)
 {
 	unsigned int b[6];
-	int i;
+	int i, n = 0;
 
-	if (sscanf(s, "%x:%x:%x:%x:%x:%x", &b[0], &b[1], &b[2], &b[3], &b[4], &b[5]) != 6)
+	/* %n is not counted: the whole string must be consumed, so that a
+	 * trailing "XX" after the sixth octet is not silently ignored. */
+	if (sscanf(s, "%x:%x:%x:%x:%x:%x%n", &b[0], &b[1], &b[2], &b[3], &b[4], &b[5], &n) != 6 ||
+	    s[n] != '\0')
 		return -1;
 	for (i = 0; i < 6; i++) {
 		if (b[i] > 0xff)
@@ -83,11 +86,22 @@ int main(int argc, char **argv)
 	memcpy(frame + 6, ifr.ifr_hwaddr.sa_data, 6);
 	frame[12] = ETH_P_PPP_DISC >> 8;
 	frame[13] = ETH_P_PPP_DISC & 0xff;
-	/* PPPoE header: ver 1, type 1, code PADT, session id, no tags */
+	/* PPPoE header: ver 1, type 1, code PADT, session id, no tags.
+	 *
+	 * The session id is taken from the Id column of /proc/net/pppoe. The
+	 * kernel keeps that id in network byte order (po->num and pppoe_pa.sid
+	 * are __be16 copies of what pppd passed in the sockaddr, and the
+	 * kernel's own PADT sends those bytes unchanged) and prints it with
+	 * %08X, so on this little-endian target the text is byte-swapped:
+	 * "00003412" is session 12 34 on the wire. Emit the low byte of the
+	 * parsed value first to get the wire order back. Up to 1.0-r2 both
+	 * bytes were the other way round, so every PADT with a non-palindromic
+	 * session id named a session the BRAS does not hold (node capture
+	 * 2026-11-29: "00003412" went out as 34 12). */
 	frame[14] = 0x11;
 	frame[15] = PADT_CODE;
-	frame[16] = sid >> 8;
-	frame[17] = sid & 0xff;
+	frame[16] = sid & 0xff;
+	frame[17] = (sid >> 8) & 0xff;
 	frame[18] = 0;
 	frame[19] = 0;
 

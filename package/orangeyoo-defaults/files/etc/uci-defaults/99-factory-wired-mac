@@ -21,23 +21,27 @@
 # provider + mac-base read_post_process so the existing DTS cells work
 # driver-side and the MAC is bound to the dp node itself.
 
+# A non-zero exit leaves this script in /etc/uci-defaults, so boot runs it
+# again next time. Without the MACs every wired port keeps a random address
+# that changes on every boot; giving up with exit 0 (up to 1.1.4) made that
+# permanent for a unit whose ART was not readable at its first boot.
 ART=/dev/mmcblk0p20
-[ -b "$ART" ] || exit 0
+[ -b "$ART" ] || exit 1
 
 # board busybox hexdump ':%02x' emits colon-separated pairs directly:
 # ":aa:bb:cc:dd:ee:ff" -> cut leading colon -> a well-formed MAC string.
 # (never quote a real unit MAC here: identity literals must not be baked
 # into the shipped image - compliance scan flags them on purpose)
 BASE_HEX=$(dd if="$ART" bs=6 count=1 2>/dev/null | hexdump -v -e '6/1 ":%02x"' | cut -c2-)
-[ "${#BASE_HEX}" = "17" ] || exit 0
+[ "${#BASE_HEX}" = "17" ] || exit 1
 case "$BASE_HEX" in
-	00:00:00:00:00:00|ff:ff:ff:ff:ff:ff) exit 0 ;;
+	00:00:00:00:00:00|ff:ff:ff:ff:ff:ff) exit 1 ;;
 esac
 
 . /lib/functions/system.sh
 MAC0="$BASE_HEX"
 MAC1=$(macaddr_add "$MAC0" 1)
-[ -n "$MAC0" ] && [ -n "$MAC1" ] || exit 0
+[ -n "$MAC0" ] && [ -n "$MAC1" ] || exit 1
 
 uci -q set network.wired_mac_eth1=device
 uci -q set network.wired_mac_eth1.name='eth1'

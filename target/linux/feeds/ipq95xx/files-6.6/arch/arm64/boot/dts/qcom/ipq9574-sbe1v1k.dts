@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: (GPL-2.0+ OR BSD-3-Clause)
 /*
  * Askey SBE1V1K (Askey model RTQ7300T, Qualcomm AP-AL02-C4 hardware family)
- * Copyright (c) 2026 Orangeyoo <Orangeyoo@50848>
  * board device tree source - Orangeyoo 2.0 QSDK14
  *
  * Author: Orangeyoo (board/radio evidence pass 2026-11-05, landed 2026-11-05)
@@ -23,7 +22,7 @@
  *         vs 0x00 (rev2), and the emmc_pins block (dropped in rev2). WiFi/WSI/
  *         PCIe/UART/DP sections are byte-identical across all three revisions.
  *  [ART]  Factory ART partition p20 (1 MiB), extracted from
- *         SBE1V1K-<WAN-MAC>-factory.tar (A-unit factory package). Contains
+ *         the A-unit factory package tar. Contains
  *         the 6-byte MAC table at 0x0 and three per-radio calibration blocks at
  *         0x58800 / 0x8a800 / 0xbc800 (see "Calibration data" note below).
  *  [COMM] Orangeyoo community tree, measured working on hardware:
@@ -45,19 +44,19 @@
  *
  * Calibration data / radio identity (R1 conclusion, from [ART] + [COMM]):
  *   ART block 0x58800: calheader (tag 0x04040001, payload length 0xf800),
- *     radio MAC 90:d3:cf:xx:xx:8e at +0x10 -> calibration variant Askey-SBE1V1K_1
- *   ART block 0x8a800: payload length 0x19000, MAC ...:90 -> variant _4 (WSI
+ *     radio MAC base-3 at +0x10 -> calibration variant Askey-SBE1V1K_1
+ *   ART block 0x8a800: payload length 0x19000, MAC base-1 -> variant _4 (WSI
  *     controller)
- *   ART block 0xbc800: payload length 0x18800, MAC ...:8f -> variant _2
+ *   ART block 0xbc800: payload length 0x18800, MAC base-2 -> variant _2
  *   The community board-askey_sbe1v1k.qcn9274 board-2.bin BOARD data blobs match
  *   these ART blocks byte-for-byte at 99.9% (63425/63488, 102290/102400,
  *   100246/100352); the differences are: per-radio MAC replaced by placeholder
  *   00:03:7f:12:34:56, a header checksum word (u32@0xc), and a handful of
  *   per-chain tune/power fields. The ART blocks are the authoritative per-unit
  *   calibration; the packaged board-2.bin is the firmware-facing equivalent.
- *   ethaddr nvmem base = ART offset 0x0 = 90:d3:cf:xx:xx:91 (WAN per [OEM]
- *   u-boot env "ethaddr"); LAN base (+1) = ...:92; radios derive base-3/-1/-2
- *   = ...:8e/...:90/...:8f which equals the MACs stored inside the ART blocks.
+ *   ethaddr nvmem base = ART offset 0x0, the unit's own MAC (WAN per [OEM]
+ *   u-boot env "ethaddr"); LAN = base+1; radios use base-3 / base-1 / base-2
+ *   which equals the MACs stored inside the ART blocks.
  *
  * This draft deliberately does NOT carry device-unique MAC values - all MACs
  * are nvmem-derived from the 0:ART partition.
@@ -460,93 +459,110 @@
 	};
 
 	/*
-	 * [COMM] thermal/cooling shape, bound to the ipq9574.dtsi tsens. Sensor
-	 * id 15 (top-glue) per [COMM] bring-up; trips drive the fan above.
-	 *
-	 * The zone must poll. The dtsi/[OEM] zones all use polling-delay 0
-	 * (interrupt only), but they bind no cooling device - they only reboot
-	 * on a critical trip. This zone drives the fan through four active
-	 * trips with the step_wise governor, and without a poll interval the
-	 * governor only runs when a tsens threshold interrupt arrives: measured
-	 * 2026-11-16 the main unit sat at 83.8 C with the fan still on level 0
-	 * (951 rpm) while the cooler node was stuck one level higher, each
-	 * holding whatever level its last interrupt produced. Forcing level 3
-	 * by hand took it from 83.8 C to 66.3 C in two minutes, so the fan and
-	 * the cooling-levels are fine - only the re-evaluation was missing.
-	 *
-	 * Active trips use 3 C hysteresis: with 1 C and polling, a load that
-	 * parks the sensor on a trip (49.7-50.3 C under full load on the
-	 * third unit) toggled the fan between two levels every 10-30 s.
+	 * The fan zone of sensor 15 is defined in the root-level container
+	 * below (&thermal_zones), not here: see the note there.
 	 */
-	thermal-zones {
-		top-glue-thermal {
-			polling-delay-passive = <2000>;
-			polling-delay = <5000>;
-			thermal-sensors = <&tsens 15>;
+};
 
-			trips {
-				trip_crit: crit {
-					temperature = <110000>;
-					hysteresis = <1000>;
-					type = "critical";
-				};
+/*
+ * [COMM] thermal/cooling shape, bound to the ipq9574.dtsi tsens. Sensor
+ * id 15 (top-glue) per [COMM] bring-up; trips drive the fan above.
+ *
+ * The zone must poll. The dtsi/[OEM] zones all use polling-delay 0
+ * (interrupt only), but they bind no cooling device - they only reboot
+ * on a critical trip. This zone drives the fan through four active
+ * trips with the step_wise governor, and without a poll interval the
+ * governor only runs when a tsens threshold interrupt arrives: measured
+ * 2026-11-16 the main unit sat at 83.8 C with the fan still on level 0
+ * (951 rpm) while the cooler node was stuck one level higher, each
+ * holding whatever level its last interrupt produced. Forcing level 3
+ * by hand took it from 83.8 C to 66.3 C in two minutes, so the fan and
+ * the cooling-levels are fine - only the re-evaluation was missing.
+ *
+ * Active trips use 3 C hysteresis: with 1 C and polling, a load that
+ * parks the sensor on a trip (49.7-50.3 C under full load on the
+ * third unit) toggled the fan between two levels every 10-30 s.
+ *
+ * It has to be a child of the dtsi's root-level /thermal-zones. The thermal
+ * core finds that container with of_find_node_by_name(NULL, "thermal-zones"),
+ * the first node of that name in tree order, and tsens_register() silently
+ * skips a sensor that has no zone in it. Up to 1.1.3 this zone was a second
+ * "thermal-zones" node under /soc@0, which comes first in the DTB: only this
+ * zone was registered and the 12 zones of tsens sensors 3-14 (tsens_tz_sensor3
+ * ..tsens_tz_sensor14, 125 C critical each) were lost - on the node 2026-11-29
+ * /sys/class/thermal held exactly one zone. One zone per sensor: the dtsi's
+ * tsens_tz_sensor15 is the same sensor 15 and yields to this one.
+ */
+&thermal_zones {
+	/delete-node/ tsens_tz_sensor15;
 
-				trip_hot: hot {
-					temperature = <100000>;
-					hysteresis = <1000>;
-					type = "hot";
-				};
+	top-glue-thermal {
+		polling-delay-passive = <2000>;
+		polling-delay = <5000>;
+		thermal-sensors = <&tsens 15>;
 
-				trip_active_high: active-high {
-					temperature = <80000>;
-					hysteresis = <3000>;
-					type = "active";
-				};
-
-				trip_active_med: active-med {
-					temperature = <65000>;
-					hysteresis = <3000>;
-					type = "active";
-				};
-
-				trip_active_low: active-low {
-					temperature = <50000>;
-					hysteresis = <3000>;
-					type = "active";
-				};
-
-				trip_active_silent: active-silent {
-					temperature = <40000>;
-					hysteresis = <3000>;
-					type = "active";
-				};
+		trips {
+			trip_crit: crit {
+				temperature = <110000>;
+				hysteresis = <1000>;
+				type = "critical";
 			};
 
-			cooling-maps {
-				map-active-high {
-					cooling-device = <&fan 3 3>;
-					trip = <&trip_active_high>;
-				};
+			trip_hot: hot {
+				temperature = <100000>;
+				hysteresis = <1000>;
+				type = "hot";
+			};
 
-				map-active-med {
-					cooling-device = <&fan 2 2>;
-					trip = <&trip_active_med>;
-				};
+			trip_active_high: active-high {
+				temperature = <80000>;
+				hysteresis = <3000>;
+				type = "active";
+			};
 
-				map-active-low {
-					cooling-device = <&fan 1 1>;
-					trip = <&trip_active_low>;
-				};
+			trip_active_med: active-med {
+				temperature = <65000>;
+				hysteresis = <3000>;
+				type = "active";
+			};
 
-				map-active-silent {
-					cooling-device = <&fan 0 0>;
-					trip = <&trip_active_silent>;
-				};
+			trip_active_low: active-low {
+				temperature = <50000>;
+				hysteresis = <3000>;
+				type = "active";
+			};
+
+			trip_active_silent: active-silent {
+				temperature = <40000>;
+				hysteresis = <3000>;
+				type = "active";
+			};
+		};
+
+		cooling-maps {
+			map-active-high {
+				cooling-device = <&fan 3 3>;
+				trip = <&trip_active_high>;
+			};
+
+			map-active-med {
+				cooling-device = <&fan 2 2>;
+				trip = <&trip_active_med>;
+			};
+
+			map-active-low {
+				cooling-device = <&fan 1 1>;
+				trip = <&trip_active_low>;
+			};
+
+			map-active-silent {
+				cooling-device = <&fan 0 0>;
+				trip = <&trip_active_silent>;
 			};
 		};
 	};
-
 };
+
 
 &pwm {
 	pinctrl-0 = <&pwm_pins>;
@@ -588,6 +604,13 @@
  *   p37 backup_tls    p38 bypass_cert   p39 rsvd_1        p40 rsvd_2
  *   p41 rsvd_3        p42 user_data     p43 ASKEYMFC
  *
+ * That is the factory (A/B) table. The Orangeyoo image does not use the
+ * second bank: the recovery page rebuilds the GPT with the first 24
+ * partitions unchanged and then p25 chainloader 4 MiB, p26 kernel 32 MiB,
+ * p27 rootfs 1 GiB, p28 rootfs_data (the ext4 overlay; see lib/upgrade/
+ * platform.sh). On the node 2026-11-29 /dev/mmcblk0p28 was the last
+ * partition. Only p20 (0:ART) and p17 (0:APPSBLENV) are read as nvmem.
+ *
  * The two partitions consumed by the OS as raw nvmem are 0:ART (p20) and
  * 0:APPSBLENV (p17, CRC'd u-boot env, header CRC32 0xf51cb3e0 verified against
  * the factory image). The mmc-card/block-device/block-partition binding used
@@ -624,7 +647,7 @@
 						#size-cells = <1>;
 
 						/*
-						 * [ART] offset 0x0 = WAN MAC 90:d3:cf:xx:xx:91.
+						 * [ART] offset 0x0 = the unit's own WAN MAC (base).
 						 * Derived users: +0 WAN, +1 LAN (u-boot env
 						 * eth1-4addr), -3/-1/-2 = the three radio MACs
 						 * (== MACs stored inside the ART radio blocks).

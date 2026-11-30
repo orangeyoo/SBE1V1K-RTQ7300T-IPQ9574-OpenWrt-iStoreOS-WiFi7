@@ -45,6 +45,45 @@ drop_mesh() {
 	done
 }
 
+# A reboot for a stuck recovery at most once per 6 hours. "stuck" is a
+# counter of this run only: a fault that comes back on every boot (ART,
+# firmware, hardware) would otherwise reboot the unit every five minutes
+# and cut the LAN each time. Same marker scheme as sbe-wan-txwatch.
+marker=/etc/sbe-wifi-recovery.last-reboot
+
+reboot_allowed() {
+	local now last tmp
+	now=$(date +%s)
+	last=0
+	if [ -e "$marker" ] && ! read -r last < "$marker"; then
+		logger -t sbe-wifi-watchdog "reboot suppressed: cannot read $marker"
+		return 1
+	fi
+	# Fail closed if the wall clock looks unset, went backwards, or the
+	# marker is malformed. Never reboot unless the marker is durable.
+	case "$now:$last" in
+		*[!0-9:]*|:*|*:|0*|*:0?*)
+			logger -t sbe-wifi-watchdog "reboot suppressed: invalid clock or marker"
+			return 1 ;;
+	esac
+	if [ "${#now}" -gt 12 ] || [ "${#last}" -gt 12 ] ||
+		[ "$now" -lt 1704067200 ] || [ "$last" -gt "$now" ]; then
+		logger -t sbe-wifi-watchdog "reboot suppressed: clock unset or behind $marker"
+		return 1
+	fi
+	if [ "$((now - last))" -lt 21600 ]; then
+		logger -t sbe-wifi-watchdog "reboot suppressed: rate-limited (6 h)"
+		return 1
+	fi
+	tmp=$(mktemp "$marker.XXXXXX") || return 1
+	if ! { printf '%s\n' "$now" > "$tmp" && mv -f "$tmp" "$marker" && sync; }; then
+		rm -f "$tmp"
+		logger -t sbe-wifi-watchdog "reboot suppressed: cannot persist $marker"
+		return 1
+	fi
+	return 0
+}
+
 stuck=0
 while sleep 1; do
 	busy=0
@@ -78,9 +117,13 @@ while sleep 1; do
 		stuck=0
 	fi
 	[ "$stuck" -ge 300 ] || continue
-	logger -t sbe-wifi-watchdog "Wi-Fi firmware recovery stuck for ${stuck}s, rebooting"
+	logger -t sbe-wifi-watchdog "Wi-Fi firmware recovery stuck for ${stuck}s"
 	dmesg | tail -n 400 > /etc/sbe-wifi-recovery-last.log 2>/dev/null
-	sync
-	reboot
-	exit 0
+	if reboot_allowed; then
+		sync
+		reboot
+		exit 0
+	fi
+	# keep watching, but look again in 35 minutes rather than every 5
+	stuck=-1800
 done

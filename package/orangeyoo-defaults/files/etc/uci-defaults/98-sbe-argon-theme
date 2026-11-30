@@ -1,0 +1,13 @@
+#!/bin/sh
+# Orangeyoo 2.0: make Argon selectable in System > Language and Style on
+# units that were upgraded from an image older than 61173fa12. 99-istoreos-look
+# registers the theme on a fresh install, but sysupgrade here keeps the whole
+# overlay and a uci-defaults script that already ran stays deleted, so those
+# units never got luci.themes.Argon: the page did not list Argon and after
+# switching to another theme there was no way back. A separate, idempotent
+# script runs once on every unit that does not have the entry yet.
+[ -d /www/luci-static/argon ] || exit 0
+uci -q get luci.themes.Argon >/dev/null && exit 0
+uci -q set luci.themes.Argon='/luci-static/argon'
+uci -q commit luci
+exit 0

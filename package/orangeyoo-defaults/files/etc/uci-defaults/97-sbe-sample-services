@@ -1,0 +1,16 @@
+#!/bin/sh
+# The haproxy package ships HAProxy's 2.0-era sample configuration as
+# /etc/haproxy.cfg and is enabled at boot (S99). HAProxy 3.x no longer accepts
+# that sample ("'mode health' doesn't exist anymore", /etc/haproxy.cfg:103), so
+# the stock service exits at once and procd's respawn ends in
+# "Instance haproxy::instance1 is in a crash loop 6 crashes" on every boot
+# (seen with 1.1.5 on both units on 2026-11-29; the 1.1.3 image ships the same
+# file, link and binary). Nothing in this image uses the stock service:
+# passwall writes its own configuration under /tmp and runs haproxy directly
+# (app.sh: ln_run ... -f "$haproxy_path/$haproxy_conf"). Making the sample
+# start instead would only open a listener on :60000 for no purpose. Keep the
+# binary, drop the boot links the way "rc.common disable" does. On an overlay
+# root the removal is a whiteout, so the service stays disabled across
+# sysupgrade too.
+[ -x /etc/init.d/haproxy ] && rm -f /etc/rc.d/S??haproxy /etc/rc.d/K??haproxy
+exit 0

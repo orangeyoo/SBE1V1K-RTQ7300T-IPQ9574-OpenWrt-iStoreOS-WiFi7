@@ -407,7 +407,13 @@ hppe_mac_ctrl2_mac_tx_thd_set(
 	ret = hppe_mac_ctrl2_get(dev_id, index, &reg_val);
 	if (SW_OK != ret)
 		return ret;
-	//reg_val.bf.mac_tx_thd = value;//TO BE FIXED
+	/* SBE1V1K: QSDK 14 shipped this assignment commented out ("TO BE
+	 * FIXED"), so the GMAC TX start threshold stayed at the reset value
+	 * 0xc instead of GMAC_TX_THD (0x1) as in the OEM QSDK 12.2.5 ssdk.
+	 * With PPE-forwarded line-rate bursts into the 2.5G SGMII+ WAN
+	 * (port 5, GMAC) back-to-back frames then merged on the wire and the
+	 * MAC TX locked up for good within seconds; 0x1 cures both. */
+	reg_val.bf.mac_tx_thd = value;
 	ret = hppe_mac_ctrl2_set(dev_id, index, &reg_val);
 	return ret;
 }

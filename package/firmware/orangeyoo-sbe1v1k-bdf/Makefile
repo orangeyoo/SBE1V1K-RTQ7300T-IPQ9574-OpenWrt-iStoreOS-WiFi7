@@ -46,7 +46,7 @@ include $(INCLUDE_DIR)/package.mk
 
 PKG_NAME:=orangeyoo-sbe1v1k-bdf
 PKG_VERSION:=2026-11-05
-PKG_RELEASE:=8
+PKG_RELEASE:=9
 
 # Input payload provenance (sha256):
 #  art-radio-1.bin 5416ea6fe2b204e60c8f7d85e71ecc68f76108af7d45b14788297223037b0504

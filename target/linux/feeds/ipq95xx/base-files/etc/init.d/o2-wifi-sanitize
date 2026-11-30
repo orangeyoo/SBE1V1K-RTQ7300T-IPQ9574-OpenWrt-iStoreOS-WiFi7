@@ -1,16 +1,24 @@
 #!/bin/sh /etc/rc.common
-# Wiro SBE1V1K: 6 GHz (band 6g) wireless config purifier - runtime layer.
+# Wiro SBE1V1K: 6 GHz (band 6g) wireless config check - runtime layer.
 #
-# Orangeyoo 1.0 shipped a two-layer purifier:
-#   layer 1 = uci-defaults first-boot pass (99-6g-sae-sanitizer here)
-#   layer 2 = pre-wifi-config pass on EVERY boot (inside 1.0's
-#             qcawifi-config-cmd boot_wifi)
-# This script is the 2.0 layer 2: it runs before netifd brings the
-# radios up (START=15, network is START=20) and re-corrects anything
-# that re-introduced mesh/SAE/open on the 6G band (restored backup,
-# user edit, LuCI drift).  mesh/802.11s and SAE/WPA3 stay out of the
-# product scope on 6G; the band keeps the OWE/open layout per iron
-# rule #7 (hostapd rejects a fully-open 6G VAP, so "open" lands as OWE).
+# Runs before netifd brings the radios up (START=15, network is START=20)
+# and repairs the one 6 GHz configuration hostapd refuses outright: an AP
+# with no encryption. hostapd_config_check_bss_6g() rejects a non-RSN BSS
+# ("Pre-RSNA security methods are not allowed in 6 GHz"), so an open AP on
+# this band never comes up. It is landed as OWE instead, the factory
+# default of this band (factory-wireless-layout).
+#
+# Nothing else is rewritten. Mesh and SAE are left alone: 802.11s needs
+# SAE, the ath12k stack supports it, and the 1.1 images run their 6G mesh
+# backhaul on this band (see sbe-wifi-watchdog and sbe-mesh-accel).
+#
+# Up to 1.1.3 this pass also turned mesh into ap and SAE into
+# "encryption=ccmp" plus a bare "owe=1". wifi-scripts reads "ccmp" as an
+# open network (wpa=0, auth_type=none) and no script reads an "owe"
+# option, so the result was a BSS hostapd rejects, with the key deleted
+# and the mesh gone (node dry run 2026-11-29: mesh6g -> ap, both 6G
+# interfaces ccmp). The first-boot layer (99-6g-sae-sanitizer) writes
+# encryption=owe for the same case.
 START=15
 USE_PROCD=0
 
@@ -20,35 +28,23 @@ sanitize() {
 		dev=$(uci get wireless.$s.device 2>/dev/null)
 		band=$(uci get wireless.$dev.band 2>/dev/null)
 		[ "$band" = "6g" ] || [ "$band" = "3" ] || continue
-		mode=$(uci get wireless.$s.mode 2>/dev/null)
+		[ "$(uci get wireless.$s.mode 2>/dev/null)" = "ap" ] || continue
 		enc=$(uci get wireless.$s.encryption 2>/dev/null)
-		fixed=""
-		if [ "$mode" = "mesh" ]; then
-			uci set wireless.$s.mode='ap'
-			for o in mesh_id mesh_fwding mesh_rssi_threshold; do
-				uci -q delete wireless.$s.$o
-			done
-			fixed="mesh->ap"
-		fi
-		if [ -z "$enc" ] || [ "$enc" = "none" ] || echo "$enc" | grep -q 'sae'; then
-			uci set wireless.$s.encryption='ccmp'
-			uci set wireless.$s.owe='1'
-			uci set wireless.$s.ieee80211w='2'
-			for o in sae sae_pwe key; do
-				uci -q delete wireless.$s.$o
-			done
-			fixed="$fixed enc->owe"
-		fi
-		[ -n "$fixed" ] && {
-			uci commit wireless
-			logger -t 6g-sanitizer "boot pass: band $band $s purified:$fixed"
-		}
+		case "$enc" in
+			''|none) ;;
+			*) continue ;;
+		esac
+		# encryption=owe is what wifi-scripts parses (wpa=2, auth_type=owe);
+		# ieee80211w=2 because 6 GHz requires PMF.
+		uci set wireless.$s.encryption='owe'
+		uci set wireless.$s.ieee80211w='2'
+		uci -q delete wireless.$s.owe
+		uci commit wireless
+		logger -t 6g-sanitizer "boot pass: band $band $s: open AP -> OWE (hostapd refuses an open BSS on 6 GHz)"
 	done
 }
 
 start() {
-	# 6G(band3) purification - mesh/SAE deadlock the original vendor
-	# upstream driver chain; correct before netifd applies the config.
 	sanitize
 }
 

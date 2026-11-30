@@ -38,22 +38,59 @@ sbe1v1k_image_format() {
 	fi
 }
 
+# Size in bytes of an eMMC partition given its device node; $2 when the node
+# or its sysfs entry cannot be read.
+sbe1v1k_part_bytes() {
+	local n s
+	n=$(basename "$(readlink -f "$1" 2>/dev/null)" 2>/dev/null)
+	if [ -n "$n" ] && { read -r s < "/sys/class/block/$n/size"; } 2>/dev/null && [ "$s" -gt 0 ] 2>/dev/null; then
+		echo $(( s * 512 ))
+	else
+		echo "$2"
+	fi
+}
+
+# The image has to fit what is written: the first 32 MiB of a kernel32 image
+# go to the kernel partition (P26), everything after it to the rootfs
+# partition (P27); a tar carries the two parts as members. do_stage2 does
+# not look at the write result and reboots regardless, so an oversized
+# image left a truncated rootfs and an unbootable unit (recovery page
+# needed). Up to 1.1.3 no size was checked at all (node check 2026-11-29:
+# a 1100 MiB kernel32 image and a tar with a 40 MiB kernel member passed).
 sbe1v1k_check_image() {
-	case "$(sbe1v1k_image_format "$1")" in
+	local img="$1" size kbytes rbytes ksize rsize
+	case "$(sbe1v1k_image_format "$img")" in
 	raw)
-		[ "$(dd if="$1" bs=4 count=1 2>/dev/null | hexdump -v -n 4 -e '1/1 "%.2x"')" = "d00dfeed" ] || {
-			echo "Error: no FIT kernel at offset 0 of \"$1\". Abort..."; return 1; }
+		[ "$(dd if="$img" bs=4 count=1 2>/dev/null | hexdump -v -n 4 -e '1/1 "%.2x"')" = "d00dfeed" ] || {
+			echo "Error: no FIT kernel at offset 0 of \"$img\". Abort..."; return 1; }
+		rbytes=$(sbe1v1k_part_bytes "$(find_mmc_part rootfs)" $((1024 * 1048576)))
+		size=$(wc -c < "$img")
+		{ [ "$size" -gt $((32 * 1048576)) ] && [ "$size" -le $((32 * 1048576 + rbytes)) ]; } || {
+			echo "Error: \"$img\" is $size bytes; the kernel32 layout holds 32 MiB + $rbytes bytes (rootfs partition). Abort..."; return 1; }
 		;;
 	tar)
-		local board_dir=$(tar tf "$1" | grep -m 1 '^sysupgrade-.*/$')
+		local board_dir=$(tar tf "$img" | grep -m 1 '^sysupgrade-.*/$')
 		[ "$board_dir" = "sysupgrade-askey_sbe1v1k/" ] || {
-			echo "Error: \"$1\" is not an askey_sbe1v1k sysupgrade tar. Abort..."; return 1; }
-		[ "$(tar xOf "$1" sysupgrade-askey_sbe1v1k/CONTROL 2>/dev/null)" = "BOARD=askey_sbe1v1k" ] || {
-			echo "Error: CONTROL board mismatch in \"$1\". Abort..."; return 1; }
-		[ "$(tar xOf "$1" sysupgrade-askey_sbe1v1k/kernel 2>/dev/null | dd bs=4 count=1 2>/dev/null | hexdump -v -n 4 -e '1/1 "%.2x"')" = "d00dfeed" ] || {
+			echo "Error: \"$img\" is not an askey_sbe1v1k sysupgrade tar. Abort..."; return 1; }
+		[ "$(tar xOf "$img" sysupgrade-askey_sbe1v1k/CONTROL 2>/dev/null)" = "BOARD=askey_sbe1v1k" ] || {
+			echo "Error: CONTROL board mismatch in \"$img\". Abort..."; return 1; }
+		[ "$(tar xOf "$img" sysupgrade-askey_sbe1v1k/kernel 2>/dev/null | dd bs=4 count=1 2>/dev/null | hexdump -v -n 4 -e '1/1 "%.2x"')" = "d00dfeed" ] || {
 			echo "Error: tar kernel member is not a FIT. Abort..."; return 1; }
-		[ "$(tar xOf "$1" sysupgrade-askey_sbe1v1k/root 2>/dev/null | dd bs=4 count=1 2>/dev/null)" = "hsqs" ] || {
+		[ "$(tar xOf "$img" sysupgrade-askey_sbe1v1k/root 2>/dev/null | dd bs=4 count=1 2>/dev/null)" = "hsqs" ] || {
 			echo "Error: tar root member is not squashfs. Abort..."; return 1; }
+		kbytes=$(sbe1v1k_part_bytes "$(find_mmc_part kernel)" $((32 * 1048576)))
+		rbytes=$(sbe1v1k_part_bytes "$(find_mmc_part rootfs)" $((1024 * 1048576)))
+		# busybox tar -tv: "-rw-r--r-- root/root <size> <date> <time> <name>"
+		ksize=$(tar tvf "$img" 2>/dev/null | awk '$NF == "sysupgrade-askey_sbe1v1k/kernel" {print $3; exit}')
+		rsize=$(tar tvf "$img" 2>/dev/null | awk '$NF == "sysupgrade-askey_sbe1v1k/root" {print $3; exit}')
+		case "$ksize$rsize" in
+			*[!0-9]*|'')
+				echo "Error: cannot read the member sizes of \"$img\". Abort..."; return 1 ;;
+		esac
+		[ "$ksize" -le "$kbytes" ] || {
+			echo "Error: tar kernel member is $ksize bytes, the kernel partition holds $kbytes. Abort..."; return 1; }
+		[ "$rsize" -le "$rbytes" ] || {
+			echo "Error: tar root member is $rsize bytes, the rootfs partition holds $rbytes. Abort..."; return 1; }
 		;;
 	*)
 		echo "Error: \"$1\" is neither a kernel32 image nor an askey_sbe1v1k sysupgrade tar. Abort..."
@@ -93,6 +130,32 @@ sbe1v1k_do_upgrade() {
 	}
 	sync
 	return 0
+}
+
+# `sysupgrade -n` (LuCI: "keep settings" unchecked) promises a configuration
+# reset. The overlay partition (rootfs_data, P28) is not part of the image,
+# so up to 1.1.3 such an upgrade kept every setting, the root password
+# included. Drop the overlayfs layers instead: fstools creates upper/ and
+# work/ again on the next boot and uci-defaults run on the empty overlay.
+# Everything else at the partition root stays (.fs_state and any file a unit
+# keeps there).
+sbe1v1k_reset_overlay() {
+	local ovl="$(find_mmc_part rootfs_data)"
+	[ -b "$ovl" ] || ovl=/dev/mmcblk0p28
+	if [ ! -b "$ovl" ]; then
+		echo "Warning: overlay partition not found; configuration kept."
+		return 0
+	fi
+	mkdir -p /tmp/overlay
+	if ! mount -t ext4 "$ovl" /tmp/overlay; then
+		echo "Warning: cannot mount $ovl; configuration kept."
+		return 0
+	fi
+	rm -rf /tmp/overlay/upper /tmp/overlay/work
+	rm -f /tmp/overlay/sysupgrade.tgz
+	sync
+	umount /tmp/overlay
+	echo "Configuration reset (sysupgrade -n)."
 }
 
 get_board_details() {
@@ -417,11 +480,6 @@ flash_section() {
 	local board=$(get_board_details "board_name")
 	local board_model=$(to_lower $(get_board_details "model_name"))
 
-	if [ "$board" = "askey,sbe1v1k" ]; then
-		sbe1v1k_check_image "$1"
-		return $?
-	fi
-
 	case "${sec}" in
 		hlos*) image_is_nand && return || do_flash_failsafe_partition ${sec} "0:HLOS";;
 		rootfs*) image_is_nand && return || do_flash_failsafe_partition ${sec} "rootfs";;
@@ -556,8 +614,14 @@ platform_do_upgrade() {
 			echo "Error: upgrade image not found for stage2 write. Abort..."
 			return 1
 		fi
-		sbe1v1k_do_upgrade "$img"
-		return $?
+		sbe1v1k_do_upgrade "$img" || return 1
+		# stage2 passes an empty UPGRADE_BACKUP for `sysupgrade -n`. The
+		# running system has /rom, the stage2 ramfs has not: nothing is ever
+		# reset outside an actual upgrade.
+		if [ -z "${UPGRADE_BACKUP:-}" ] && [ ! -d /rom ]; then
+			sbe1v1k_reset_overlay
+		fi
+		return 0
 	fi
 	local upgrade_set=$(get_board_details "sysupgrade")
 	local alive=$(cat /tmp/.alive_upgrade)
@@ -691,24 +755,29 @@ platform_get_offset() {
 }
 
 platform_copy_config() {
-	# Orangeyoo SBE1V1K: the overlay is the live ext4 upper mounted at
-	# /overlay; drop the config archive at its root so the boot-time
-	# restore path picks it up (standard OpenWrt rootfs_data flow).
 	local board_check=$(get_board_details "board_name")
 	if [ "$board_check" = "askey,sbe1v1k" ]; then
-		local ovl="$(mount | awk '$2=="/overlay" {print $1; exit}')"
-		if [ -z "$ovl" ] || [ ! -e "$ovl" ]; then
-			echo "Warning: overlay device not found, config not preserved."
+		# The overlay partition (rootfs_data, P28) is not touched by the
+		# upgrade, so the configuration survives as it is. The archive is
+		# staged at its root anyway: fstools moves it into the upper layer
+		# (libfstools/mount.c), preinit extracts it (80_mount_root) and
+		# /etc/init.d/done removes it - that is what restores the extra
+		# files of `sysupgrade -f`. stage2 has already unmounted /overlay,
+		# so the partition can be mounted here.
+		# Up to 1.1.3 the device came from `mount | awk '$2=="/overlay"'`,
+		# which never matched (busybox mount prints "<dev> on <mountpoint>",
+		# so $2 is "on", and /overlay was unmounted by then anyway): every
+		# config-keeping upgrade printed "config not preserved".
+		local ovl="$(find_mmc_part rootfs_data)"
+		[ -b "$ovl" ] || ovl=/dev/mmcblk0p28
+		mkdir -p /tmp/overlay
+		if [ ! -b "$ovl" ] || ! mount -t ext4 "$ovl" /tmp/overlay; then
+			echo "Warning: cannot stage the config archive on $ovl; the overlay keeps the current configuration."
 			return 0
 		fi
-		mkdir -p /tmp/overlay
-		if mount "$ovl" /tmp/overlay; then
-			[ -f /tmp/sysupgrade.tgz ] && cp /tmp/sysupgrade.tgz /tmp/overlay/
-			sync
-			umount /tmp/overlay
-		else
-			echo "Warning: mounting overlay failed, config not preserved."
-		fi
+		cp /tmp/sysupgrade.tgz /tmp/overlay/ || echo "Warning: copying the config archive to the overlay failed"
+		sync
+		umount /tmp/overlay
 		return 0
 	fi
 	local nand_part="$(find_mtd_part "ubi_rootfs")"

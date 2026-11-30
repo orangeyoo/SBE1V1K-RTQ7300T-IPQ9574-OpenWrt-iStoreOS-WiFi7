@@ -8,9 +8,16 @@ ROOT_UPPER="$(grep -oE 'overlay.*upperdir=/tmp/root/upper' /proc/mounts | head -
 [ -n "$ROOT_UPPER" ] || exit 0
 DEV="$(grep -oE '/dev/mmcblk0p[0-9]+' /proc/cmdline | head -n1 | sed 's/p27$/p28/')"
 [ -b "$DEV" ] || exit 0
+# The ext2/3/4 super block keeps s_magic 0xEF53 at 0x438 (1080) in little
+# endian, so the two bytes on disk are 53 ef and that is the order hexdump
+# prints them in. Comparing with "ef53" never matched, which turned "P28
+# already has ext4" into a format of the user's overlay whenever the mount
+# of a valid overlay failed and fstools fell back to tmpfs (node check
+# 2026-11-29: bytes 53 ef, expression 53ef).
 MAGIC="$(dd if="$DEV" bs=1 skip=1080 count=2 2>/dev/null | hexdump -v -n 2 -e '1/1 "%.2x"')"
-if [ "$MAGIC" = "ef53" ]; then
-	logger -t o2-selfheal "overlay: $DEV already has ext4; formatting not needed"
+[ -n "$MAGIC" ] || exit 0
+if [ "$MAGIC" = "53ef" ]; then
+	logger -t o2-selfheal "overlay: $DEV already has ext4; not formatting (overlay fell back to tmpfs for another reason)"
 	exit 0
 fi
 logger -t o2-selfheal "overlay: tmpfs fallback with unformatted $DEV - formatting ext4 and rebooting once"
