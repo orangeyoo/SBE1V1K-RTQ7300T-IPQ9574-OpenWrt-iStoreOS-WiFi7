@@ -34,10 +34,14 @@
   <a href="#实测速度">实测速度</a> ·
   <a href="#常见问题">常见问题</a> ·
   <a href="../../releases/latest">下载</a> ·
+  <a href="https://orangeyoo.github.io/sbe1v1k/">官网介绍</a> ·
+  <a href="https://orangeyoo.github.io/compare/">三款机型对比</a> ·
   <a href="README-EN.md">English</a>
 </p>
 
 ---
+
+> **30 秒参数速览（Spectrum SBE1V1K / Askey RTQ7300T）**：美版 Charter Spectrum 定制万兆三频 Wi-Fi 7 路由器（亚旭代工型号 **Askey RTQ7300T**，四核 **Qualcomm IPQ9574 + 3× QCN9224**，配备 **1×10G LAN + 1×2.5G WAN + 千兆 LAN 口**及温控风扇）。使用 **Wiro 一键自动刷机**无需拆机、无需接 TTL，一根网线按两次 Reset 即可在 10～15 分钟刷入 **高通 QSDK 14（OpenWrt 24.10 / Linux 6.6 / 开源 ath12k + iStoreOS）**，自动提取备份原厂引导与独有射频校准救砖包；NSS 硬件加速下 10G 口实测 **7.72 Gbps**，两台 6GHz 320MHz 无线 Mesh 回程实测 **1.17 Gbps**。
 
 ## 一键刷机
 
@@ -134,6 +138,12 @@ Wiro 固件把 SBE1V1K 从原厂 Linux 5.4 + 闭源驱动，完整移植到 **�
 **问：密钥能给别的设备用吗？**
 答：不能。一个密钥绑定一台设备，可刷 2 次。多台设备需要分别购买。
 
+**问：Askey RTQ7300T 和 Spectrum SBE1V1K 是同一台路由器吗？**
+答：是的。Spectrum SBE1V1K 由亚旭（Askey）代工，硬件型号即为 **Askey RTQ7300T**（IPQ9574 + 3× QCN9224），本固件与一键刷机、救砖工具完全通用。
+
+**问：SBE1V1K、XG2010G 万兆光猫和 XR1710G 怎么选？**
+答：需要免拆机直刷的**高通三频 Wi-Fi 7（6GHz 320MHz）万兆主路由 / Mesh** 选本机 **SBE1V1K**；需要光纤直插、替代高发热猫棒的 **10G PON 万兆光猫路由一体机（0% CPU 跑 9.0Gbps）** 选 **[Gemtek XG2010G](https://github.com/orangeyoo/XG2010G-AN7581-OpenWrt-iStoreOS-10G-PON)**；已有 **Gemtek XR1710G** 可看 **[XR1710G 社区固件](https://github.com/orangeyoo/XR1710G-OpenWrt-iStoreOS-Community)**。详细参数横评见 **[Wiro 万兆路由器与光猫选型指南](https://orangeyoo.github.io/compare/)**。
+
 ## 下载
 
 | 文件 | 用途 |
@@ -146,6 +156,16 @@ Wiro 固件把 SBE1V1K 从原厂 Linux 5.4 + 闭源驱动，完整移植到 **�
 | `SHA256SUMS.txt` | 校验值 |
 
 → **[前往 Releases 下载](../../releases/latest)** · **[购买刷机密钥](https://wzyp.cn/shop/155QK568)**
+
+## 同系列万兆硬件固件（Wiro 产品矩阵）
+
+| 机型 | 硬件平台与形态 | 核心亮点 | 入口 |
+|---|---|---|---|
+| **Spectrum SBE1V1K（Askey RTQ7300T）** | 高通 IPQ9574 + 3×QCN9224 · 三频 Wi-Fi 7 路由 | **免拆机免 TTL 一键刷** · 6GHz 320MHz Mesh · 10G 实测 **7.72 Gbps** | 当前仓库 · [官网专页](https://orangeyoo.github.io/sbe1v1k/) |
+| **Gemtek XG2010G 万兆光猫** | 达发 Airoha AN7581 · 10G PON 光猫路由一体机 | **免拆机零按键全自动刷** · XG-PON 真实 OLT 通过 · 双 10G 实测 **9.0 Gbps（CPU 0%）** | [GitHub 仓库](https://github.com/orangeyoo/XG2010G-AN7581-OpenWrt-iStoreOS-10G-PON) · [官网专页](https://orangeyoo.github.io/xg2010g/) |
+| **Gemtek XR1710G** | 达发 AN7581 + MT7996 · 双 10G 三频 Wi-Fi 7 路由 | 双 10G 电口 + 6GHz 802.11s 专线 Mesh · PPE 实测最高 **9.835 Gbps** | [GitHub 仓库](https://github.com/orangeyoo/XR1710G-OpenWrt-iStoreOS-Community) · [官网专页](https://orangeyoo.github.io/xr1710g/) |
+
+→ 不确定自家网络选哪台？查看 **[三款万兆机型深度对比与组网方案](https://orangeyoo.github.io/compare/)**
 
 ## 开源与致谢
 

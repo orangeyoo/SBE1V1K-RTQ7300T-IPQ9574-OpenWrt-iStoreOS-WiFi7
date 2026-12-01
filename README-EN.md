@@ -34,10 +34,14 @@
   <a href="#measured-results">Measured results</a> ·
   <a href="#faq">FAQ</a> ·
   <a href="../../releases/latest">Download</a> ·
+  <a href="https://orangeyoo.github.io/en/sbe1v1k/">Website</a> ·
+  <a href="https://orangeyoo.github.io/en/compare/">Compare Models</a> ·
   <a href="README.md">简体中文</a>
 </p>
 
 ---
+
+> **30-Second Summary (Spectrum SBE1V1K / Askey RTQ7300T)**: Unlock the carrier-locked Charter Spectrum Wi-Fi 7 router (OEM model **Askey RTQ7300T**, quad-core **Qualcomm IPQ9574 + 3× QCN9224**, **1× 10GbE LAN + 1× 2.5GbE WAN + 1GbE LANs**, PWM fan) with **Wiro AutoFlash** in 10–15 minutes over one Ethernet cable — **no case disassembly, no soldering, no UART/TTL adapter**. Runs a full **Qualcomm QSDK 14 port (OpenWrt 24.10 / Linux 6.6 / open-source ath12k + iStoreOS)** with NSS hardware offload (**7.72 Gbps** measured on 10GbE, **1.17 Gbps** over 6GHz 320 MHz 802.11s mesh) and automatic per-unit RF calibration backup.
 
 ## One-click flashing
 
@@ -134,6 +138,12 @@ A: Upload the new `sysupgrade.bin` in the admin UI under "System → Backup / Fl
 **Q: Can one key be used on another device?**
 A: No. One key is bound to one device and covers 2 flashes. Additional devices need their own keys.
 
+**Q: Are the Spectrum SBE1V1K and Askey RTQ7300T the exact same hardware?**
+A: Yes. Askey manufactures the SBE1V1K for Charter Spectrum under OEM model **RTQ7300T** (Qualcomm IPQ9574 + 3× QCN9224). Both Wiro AutoFlash and this OpenWrt / iStoreOS firmware apply directly.
+
+**Q: How does SBE1V1K compare with Gemtek XG2010G (10G PON ONT) and XR1710G?**
+A: Pick **SBE1V1K** for a one-click no-TTL **Qualcomm tri-band Wi-Fi 7 (6GHz 320 MHz) router**; pick **[Gemtek XG2010G](https://github.com/orangeyoo/XG2010G-AN7581-OpenWrt-iStoreOS-10G-PON)** if you want an all-in-one **10G PON fiber ONT + dual-10GbE router** (9.0 Gbps at 0% CPU, replaces hot SFP+ PON sticks, zero-Reset one-click flash); or check **[Gemtek XR1710G](https://github.com/orangeyoo/XR1710G-OpenWrt-iStoreOS-Community)** for dual-10GbE MT7996 Wi-Fi 7. Full benchmark matrix: **[3-Model Comparison Guide](https://orangeyoo.github.io/en/compare/)**.
+
 ## Downloads
 
 | File | Purpose |
@@ -146,6 +156,16 @@ A: No. One key is bound to one device and covers 2 flashes. Additional devices n
 | `SHA256SUMS.txt` | Checksums |
 
 → **[Go to Releases](../../releases/latest)** · **[Buy a flashing key](https://wzyp.cn/shop/155QK568)**
+
+## Wiro 10GbE Router & ONT Firmware Lineup
+
+| Model | Platform & Form Factor | Key Highlights | Links |
+|---|---|---|---|
+| **Spectrum SBE1V1K (Askey RTQ7300T)** | Qualcomm IPQ9574 + 3× QCN9224 · Tri-Band Wi-Fi 7 | **No-TTL one-click flash** · 6GHz 320 MHz mesh · **7.72 Gbps** 10GbE | This Repo · [Overview](https://orangeyoo.github.io/en/sbe1v1k/) |
+| **Gemtek XG2010G 10G PON ONT** | Airoha AN7581 · Fiber XG-PON/GPON ONT + 10G Router | **Zero-Reset no-TTL flash** · Live-OLT XG-PON · **9.0 Gbps at 0% CPU** | [GitHub Repo](https://github.com/orangeyoo/XG2010G-AN7581-OpenWrt-iStoreOS-10G-PON) · [Overview](https://orangeyoo.github.io/en/xg2010g/) |
+| **Gemtek XR1710G** | Airoha AN7581 + MT7996 · Dual-10GbE Tri-Band Wi-Fi 7 | Dual 10GbE + 6GHz 802.11s mesh · Up to **9.835 Gbps** PPE offload | [GitHub Repo](https://github.com/orangeyoo/XR1710G-OpenWrt-iStoreOS-Community) · [Overview](https://orangeyoo.github.io/en/xr1710g/) |
+
+→ Compare specs and network topologies in the **[Wiro 10G Wi-Fi 7 & ONT Buying Guide](https://orangeyoo.github.io/en/compare/)**.
 
 ## Open source & credits
 

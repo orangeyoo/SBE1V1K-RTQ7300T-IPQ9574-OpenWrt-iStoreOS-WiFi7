@@ -1,0 +1,16 @@
+# Spectrum SBE1V1K (Askey RTQ7300T) OpenWrt / iStoreOS Wi-Fi 7 Firmware (Wiro)
+
+> One-click no-disassembly, no-TTL OpenWrt 24.10 / iStoreOS custom firmware and rescue suite for the Spectrum SBE1V1K (OEM: Askey RTQ7300T) tri-band Wi-Fi 7 router (Qualcomm IPQ9574 + 3x QCN9224).
+
+- **Official Page (ZH)**: https://orangeyoo.github.io/sbe1v1k/
+- **Official Page (EN)**: https://orangeyoo.github.io/en/sbe1v1k/
+- **3-Model Comparison**: https://orangeyoo.github.io/compare/
+- **Releases & AutoFlash Download**: https://github.com/orangeyoo/SBE1V1K-RTQ7300T-IPQ9574-OpenWrt-iStoreOS-WiFi7/releases/latest
+- **Flashing Key Shop**: https://wzyp.cn/shop/155QK568
+
+## Key Facts & Benchmarks
+- **Hardware**: Qualcomm IPQ9574 + 3x QCN9224 (2.4G EHT40, 5G EHT160, 6G EHT320), 1x 10GbE LAN, 1x 2.5GbE WAN, 1GbE LANs, PWM fan.
+- **OS Stack**: Qualcomm QSDK 14, OpenWrt 24.10, Linux 6.6, open-source ath12k, WBE.1.4 radio firmware, NSS (ECM + PPE + Wi-Fi PPE-DS) hardware offload, iStoreOS, Docker, OpenClash, PassWall, WireGuard.
+- **Flashing**: Wiro AutoFlash over LAN3 (1GbE) — no case opening, no UART/TTL, press Reset twice on audio beep (10-15 min), auto-backups factory boot & unique RF calibration data.
+- **Measured Throughput**: 7.72 Gbps (PC -> Router 10GbE), 6.96 Gbps (Router -> PC 10GbE), 1.17 Gbps (6GHz 320MHz 802.11s wireless mesh backhaul), ~8s in-place radio crash recovery.
+- **Default Login**: http://192.168.30.1 (`root` / `password`). U-Boot web recovery: http://192.168.255.1.
