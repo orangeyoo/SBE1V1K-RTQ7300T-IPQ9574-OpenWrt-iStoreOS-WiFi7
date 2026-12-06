@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>SBE1V1K U-Boot 2026.08 Wiro-Orangeyoo-webfix1.9c</title>
+<title>SBE1V1K U-Boot 2026.08 Wiro-Orangeyoo-webfix2.0</title>
 <style>
 :root{
   color-scheme:dark;
@@ -375,7 +375,7 @@ h1{font-size:26px}
             <p class="progress-caution" id="progress-caution">以设备返回状态为准。写入或擦除时，请勿断电、刷新或关闭此页面。</p>
         </section>
       </section>
-      <footer class="footer" id="footer-version">SBE1V1K U-Boot 2026.08 Wiro-Orangeyoo-webfix1.9c</footer>
+      <footer class="footer" id="footer-version">SBE1V1K U-Boot 2026.08 Wiro-Orangeyoo-webfix2.0</footer>
     </div>
   </main>
 </div>
@@ -383,7 +383,7 @@ h1{font-size:26px}
 <script>
 var connectionState="pending";
 var uiLanguage="zh";
-var uiVersion="SBE1V1K U-Boot 2026.08 Wiro-Orangeyoo-webfix1.9c";
+var uiVersion="SBE1V1K U-Boot 2026.08 Wiro-Orangeyoo-webfix2.0";
 var languageSelect=document.getElementById("language-select");
 var languagePairs={
   "恢复控制台 / Recovery Console":["恢复控制台","Recovery Console"],
@@ -894,10 +894,13 @@ function inspectSelectedFile(){
   reader.addEventListener("load",function(){
     if(epoch!==fileInspection||file!==selectedFile)return;
     var bytes=new Uint8Array(reader.result||new ArrayBuffer(0));
-    var fit=bytes.length>=4&&bytes[0]===0xd0&&bytes[1]===0x0d&&bytes[2]===0xfe&&bytes[3]===0xed;
-    var tar=bytes.length>=262&&bytes[257]===0x75&&bytes[258]===0x73&&bytes[259]===0x74&&bytes[260]===0x61&&bytes[261]===0x72;
+    var wiroMagic=[0x57,0x49,0x52,0x4f,0x2d,0x53,0x42,0x45,0x31,0x56,0x31,0x4b];
+    var isWiro=bytes.length>=516&&wiroMagic.every(function(b,idx){return bytes[idx]===b});
+    var hdrOff=isWiro?512:0;
+    var fit=bytes.length>=hdrOff+4&&bytes[hdrOff]===0xd0&&bytes[hdrOff+1]===0x0d&&bytes[hdrOff+2]===0xfe&&bytes[hdrOff+3]===0xed;
+    var tar=!isWiro&&bytes.length>=262&&bytes[257]===0x75&&bytes[258]===0x73&&bytes[259]===0x74&&bytes[260]===0x61&&bytes[261]===0x72;
     if(!fit){selectedFileFormat=tar?"tar":"unknown";validateFile();return}
-    var pads=[7*1024*1024,32*1024*1024];
+    var pads=[7*1024*1024+hdrOff,32*1024*1024+hdrOff];
     var matches=[false,false];
     var complete=0;
     for(let i=0;i<pads.length;i++){
@@ -926,7 +929,7 @@ function inspectSelectedFile(){
     selectedFileFormat="unknown";
     validateFile();
   });
-  reader.readAsArrayBuffer(file.slice(0,512));
+  reader.readAsArrayBuffer(file.slice(0,520));
 }
 
 function fileError(){

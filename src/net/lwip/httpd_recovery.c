@@ -1961,6 +1961,35 @@ static int recovery_extract_firmware(const void *data, size_t size,
 {
 	int ret;
 
+	/*
+	 * Strip 512-byte WIRO-SBE1V1K container header if present:
+	 *   [0..11]  "WIRO-SBE1V1K"
+	 *   [12..15] version (LE32 == 2)
+	 *   [16..19] header_size (LE32 == 512)
+	 *   [20..27] payload_size (LE64 == size - 512)
+	 */
+	if (size > 512 && !memcmp(data, "WIRO-SBE1V1K", 12)) {
+		const u8 *hdr = data;
+		u32 ver = (u32)hdr[12] | ((u32)hdr[13] << 8) |
+			  ((u32)hdr[14] << 16) | ((u32)hdr[15] << 24);
+		u32 hlen = (u32)hdr[16] | ((u32)hdr[17] << 8) |
+			   ((u32)hdr[18] << 16) | ((u32)hdr[19] << 24);
+		u64 plen = (u64)hdr[20] | ((u64)hdr[21] << 8) |
+			   ((u64)hdr[22] << 16) | ((u64)hdr[23] << 24) |
+			   ((u64)hdr[24] << 32) | ((u64)hdr[25] << 40) |
+			   ((u64)hdr[26] << 48) | ((u64)hdr[27] << 56);
+
+		if (ver != 2 || hlen != 512 || plen != (u64)(size - 512)) {
+			printf("Invalid WIRO-SBE1V1K container header (ver=%u hlen=%u plen=%llu size=%lu)\n",
+			       ver, hlen, (unsigned long long)plen, (ulong)size);
+			return -EINVAL;
+		}
+		data = hdr + 512;
+		size -= 512;
+		recovery_debug_printf("Firmware image: stripped 512B WIRO-SBE1V1K header (payload=%lu)\n",
+				      (ulong)size);
+	}
+
 	ret = recovery_fit_extract_firmware(data, size, image);
 	if (!ret && image->kernel.data && image->rootfs.data) {
 		recovery_debug_printf("Firmware image: bootable FIT=%lu rootfs=%lu\n",
