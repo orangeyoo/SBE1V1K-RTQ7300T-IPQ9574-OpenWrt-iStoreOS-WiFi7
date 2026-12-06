@@ -30,6 +30,7 @@
 <p align="center">
   <a href="#one-click-flashing">One-click flashing</a> ·
   <a href="#three-steps">Three steps</a> ·
+  <a href="#whats-new-in-wiro-20">Wiro 2.0</a> ·
   <a href="#firmware-highlights">Highlights</a> ·
   <a href="#measured-results">Measured results</a> ·
   <a href="#faq">FAQ</a> ·
@@ -41,7 +42,7 @@
 
 ---
 
-> **30-Second Summary (Spectrum SBE1V1K / Askey RTQ7300T)**: Unlock the carrier-locked Charter Spectrum Wi-Fi 7 router (OEM model **Askey RTQ7300T**, quad-core **Qualcomm IPQ9574 + 3× QCN9224**, **1× 10GbE LAN + 1× 2.5GbE WAN + 1GbE LANs**, PWM fan) with **Wiro AutoFlash** in 10–15 minutes over one Ethernet cable — **no case disassembly, no soldering, no UART/TTL adapter**. Runs a full **Qualcomm QSDK 14 port (OpenWrt 24.10 / Linux 6.6 / open-source ath12k + iStoreOS)** with NSS hardware offload (**7.72 Gbps** measured on 10GbE, **1.17 Gbps** over 6GHz 320 MHz 802.11s mesh) and automatic per-unit RF calibration backup.
+> **30-Second Summary (Spectrum SBE1V1K / Askey RTQ7300T · Latest Wiro 2.0)**: Unlock the carrier-locked Charter Spectrum Wi-Fi 7 router (OEM model **Askey RTQ7300T**, quad-core **Qualcomm IPQ9574 + 3× QCN9224**, **1× 10GbE LAN + 1× 2.5GbE WAN + 1GbE LANs**, PWM fan) with **Wiro AutoFlash** in 10–15 minutes over one Ethernet cable — **no case disassembly, no soldering, no UART/TTL adapter**. Runs **Wiro 2.0** (full **Qualcomm QSDK 14 / OpenWrt 24.10 / Linux 6.6 / open-source ath12k + iStoreOS**) with NSS hardware offload (**7.72 Gbps** measured on 10GbE, **1.17 Gbps** over 6GHz 320 MHz 802.11s mesh), root-cause PPE/ath12k stability fixes, 26.5% leaner NSS driver RAM, paired **Wiro U-Boot `webfix2.0`**, and automatic per-unit RF calibration backup.
 
 ## One-click flashing
 
@@ -82,6 +83,16 @@ Illustrated guide: [SBE1V1K Flashing & Rescue Guide (PDF, Chinese)](docs/SBE1V1K
 **The rescue package is saved automatically**: when flashing a stock unit, the factory boot area and RF calibration data are backed up to `Wiro AutoFlash\Backups\`. RF calibration is unique to each unit — copy it to a USB stick or cloud storage.
 
 <p align="center"><img src="docs/images/autoflash-done-backups.png" width="620" alt="Flashing done, showing where the rescue package is saved"></p>
+
+## What's new in Wiro 2.0
+
+**Latest release [Wiro 2.0](../../releases/tag/v2.0)** (2026-12-06, paired with **Wiro U-Boot `webfix2.0`**):
+
+- **PPE & Wi-Fi stability root-cause fixes**: fixed `qca-nss-ppe` IPv4/IPv6 flow-delete race crashes (lifecycle bounds & bijection checks + 15 read-site guards); fixed `ath12k` `en_vdev_stats_ol` debugfs type-confusion crash and NULL checks
+- **NSS hot-path optimization**: removed **5,351** hot-path trace/info call sites across `qca-nss-ppe`, `sfe`, and `ecm` under `CONFIG_DYNAMIC_DEBUG` (**-25.7%** `.text`, **-26.5%** driver RAM)
+- **26 zero-hardware kmods trimmed**: removed `ath11k`, Bluetooth, HID, AHCI, ALSA, MACsec, AQR PHY, PPE DSA — loaded modules reduced from 384 to **358** (18.61 MB → 16.10 MB)
+- **Wiro U-Boot `webfix2.0` & container format**: new 512-byte `WIRO-SBE1V1K` container (`sbe1v1k-2.0-wiro.bin`) accepted by `webfix2.0` and Wiro 2.0+ LuCI, rejected by third-party U-Boots to prevent partition-layout mismatches
+- **UI & system refinements**: added `luci-app-ledfancontrol` (LED & thermal fan control UI), `hostapd` Wi-Fi 7 MSCS duplicate-flow fix, automatic `opkg` DB rebuild after config-preserving upgrades, ECM load-average fix, and full 13-zone `tsens` thermal support
 
 ## Firmware highlights
 
@@ -132,8 +143,8 @@ A: Flashing a stock unit automatically produces a rescue package containing all 
 **Q: How do I log in after flashing?**
 A: Open `http://192.168.30.1` in a browser, user `root`, initial password `password`. The 2.5G port is WAN — connect it to your modem.
 
-**Q: How do I upgrade later?**
-A: Upload the new `sysupgrade.bin` in the admin UI under "System → Backup / Flash Firmware"; no Reset presses needed. New versions are announced in the member group first.
+**Q: How do I upgrade later? Which file should I choose (`sbe1v1k-2.0-wiro.bin` vs `sbe1v1k-2.0-sysupgrade.bin`)?**
+A: Upload the image in the admin UI under "System → Backup / Flash Firmware"; no Reset presses needed. Existing Wiro `1.1.x` users (and AutoFlash 1.2.2 users) should use `sbe1v1k-2.0-sysupgrade.bin`; units running Wiro U-Boot `webfix2.0` or Wiro `2.0+` should use `sbe1v1k-2.0-wiro.bin` (rejected by third-party U-Boots). New versions are announced in the member group first.
 
 **Q: Can one key be used on another device?**
 A: No. One key is bound to one device and covers 2 flashes. Additional devices need their own keys.
@@ -148,11 +159,12 @@ A: Pick **SBE1V1K** for a one-click no-TTL **Qualcomm tri-band Wi-Fi 7 (6GHz 320
 
 | File | Purpose |
 |---|---|
-| `Wiro-AutoFlash-SBE1V1K-*.zip` | **One-click flashing tool** (requires a key; download `sbe1v1k-*-sysupgrade.bin` separately and select it in the app) |
-| `Wiro-Rescue-SBE1V1K-*.zip` | Rescue tool |
+| `sbe1v1k-2.0-wiro.bin` | **Wiro 2.0 container firmware (recommended)**: for Wiro U-Boot `webfix2.0` web recovery & Wiro `2.0+` LuCI upgrades (rejected by third-party U-Boots) |
+| `sbe1v1k-2.0-sysupgrade.bin` | **Wiro 1.1.x upgrade / AutoFlash 1.2.2**: for in-system upgrades from Wiro `1.1.x` or flashing with AutoFlash 1.2.2 |
+| `wiro-uboot-webfix2.0-sbe1v1k-chainloader.itb` | **Wiro U-Boot `webfix2.0` upgrade**: upload in U-Boot web recovery "Bootloader" tab on existing `webfix1.9x` units |
+| `Wiro-AutoFlash-SBE1V1K-1.2.2.zip` | **One-click flashing tool** (requires a key; select `sbe1v1k-2.0-sysupgrade.bin` in the app) |
+| `Wiro-Rescue-SBE1V1K-1.2.2.zip` | Rescue tool |
 | `SBE1V1K-Flashing-Guide-ZH.pdf` | Illustrated flashing & rescue guide (Chinese) |
-| `sbe1v1k-*-sysupgrade.bin` | System firmware, for in-system upgrades on units already running Wiro firmware |
-| `wiro-uboot-*.itb` | Wiro U-Boot (bundled with one-click flashing) |
 | `SHA256SUMS.txt` | Checksums |
 
 → **[Go to Releases](../../releases/latest)** · **[Buy a flashing key](https://wzyp.cn/shop/155QK568)**
@@ -179,4 +191,4 @@ Author **Orangeyoo** · QQ **50848** · member group **1061612207** (join after 
 
 This is an unofficial community firmware, not affiliated with Spectrum, Charter, Askey or Qualcomm. Flash at your own risk; damage caused by flashing is the user's responsibility.
 
-<sub>SBE1V1K flash · SBE1V1K OpenWrt · SBE1V1K iStoreOS · Spectrum SBE1V1K firmware · Spectrum Wi-Fi 7 router OpenWrt · Askey RTQ7300T flashing · RTQ7300T OpenWrt · IPQ9574 OpenWrt · QCN9224 ath12k · Wi-Fi 7 router firmware · flash without disassembly · no-TTL flashing · one-click flash · unbrick</sub>
+<sub>SBE1V1K flash · SBE1V1K Wiro 2.0 · SBE1V1K webfix2.0 · sbe1v1k-2.0-wiro.bin · SBE1V1K OpenWrt · SBE1V1K iStoreOS · Spectrum SBE1V1K firmware · Spectrum Wi-Fi 7 router OpenWrt · Askey RTQ7300T flashing · RTQ7300T OpenWrt · IPQ9574 OpenWrt · QCN9224 ath12k · Wi-Fi 7 router firmware · flash without disassembly · no-TTL flashing · one-click flash · unbrick</sub>
