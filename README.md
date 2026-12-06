@@ -42,7 +42,7 @@
 
 ---
 
-> **30 秒参数速览（Spectrum SBE1V1K / Askey RTQ7300T · 最新版 Wiro 2.0）**：美版 Charter Spectrum 定制万兆三频 Wi-Fi 7 路由器（亚旭代工型号 **Askey RTQ7300T**，四核 **Qualcomm IPQ9574 + 3× QCN9224**，配备 **1×10G LAN + 1×2.5G WAN + 千兆 LAN 口**及温控风扇）。使用 **Wiro 一键自动刷机**无需拆机、无需接 TTL，一根网线按两次 Reset 即可在 10～15 分钟刷入 **Wiro 2.0（高通 QSDK 14 / OpenWrt 24.10 / Linux 6.6 / 开源 ath12k + iStoreOS）**，自动提取备份原厂引导与独有射频校准救砖包；NSS 硬件加速下 10G 口实测 **7.72 Gbps**，两台 6GHz 320MHz 无线 Mesh 回程实测 **1.17 Gbps**；Wiro 2.0 根因修复 PPE/ath12k 崩溃、NSS 驱动内存再降 26.5%，并推出配套 **Wiro U-Boot `webfix2.0`**。
+> **30 秒参数速览（Spectrum SBE1V1K / Askey RTQ7300T · 最新版 Wiro 2.01）**：美版 Charter Spectrum 定制万兆三频 Wi-Fi 7 路由器（亚旭代工型号 **Askey RTQ7300T**，四核 **Qualcomm IPQ9574 + 3× QCN9224**，配备 **1×10G LAN + 1×2.5G WAN + 千兆 LAN 口**及温控风扇）。使用 **Wiro 一键自动刷机**无需拆机、无需接 TTL，一根网线按两次 Reset 即可在 10～15 分钟刷入 **Wiro 2.01（高通 QSDK 14 / OpenWrt 24.10 / Linux 6.6 / 开源 ath12k + iStoreOS）**，自动提取备份原厂引导与独有射频校准救砖包；NSS 硬件加速下 10G 口实测 **7.72 Gbps**，两台 6GHz 320MHz 无线 Mesh 回程实测 **1.17 Gbps**；Wiro 2.01 根因修复 PPE/ath12k 崩溃、NSS 驱动内存再降 26.5%，并推出配套 **Wiro U-Boot `webfix2.0`**。
 
 ## 一键刷机
 
@@ -84,14 +84,14 @@ SBE1V1K 原厂系统锁得很死，常规刷 OpenWrt 要拆壳、焊/夹 TTL、�
 
 <p align="center"><img src="docs/images/autoflash-done-backups.png" width="620" alt="刷机完成，显示救砖包保存位置"></p>
 
-## Wiro 2.0 更新亮点
+## Wiro 2.01 更新亮点
 
-**最新版 [Wiro 2.0](../../releases/tag/v2.0)**（2026-12-06 发布，配套 **Wiro U-Boot `webfix2.0`**）：
+**最新版 [Wiro 2.01](../../releases/tag/v2.01)**（2026-12-06 发布，配套 **Wiro U-Boot `webfix2.0`**）：
 
 - **PPE / Wi-Fi 稳定性根因修复**：彻底修复 `qca-nss-ppe` IPv4/IPv6 流删除竞态导致的内核崩溃（全生命周期边界与双向映射校验 + 15 处读点防护）；修复 `ath12k` `en_vdev_stats_ol` debugfs 类型混淆崩溃与空指针防护
 - **NSS 热路径深度瘦身**：消除 `qca-nss-ppe` / `sfe` / `ecm` 共 **5,351 处**热路径冗余调试埋点，驱动代码段体积缩减 **25.7%**，运行内存占用降低 **26.5%**
 - **精简 26 个无硬件冗余驱动**：移除 `ath11k`、蓝牙、HID、AHCI、声卡、MACsec 等模块，开机加载模块从 384 个降至 **358 个**（内存 18.61 MB → 16.10 MB）
-- **Wiro U-Boot `webfix2.0` 与专用格式校验**：推出 512 字节 `WIRO-SBE1V1K` 封装格式（`sbe1v1k-2.0-wiro.bin`），仅 Wiro U-Boot `webfix2.0` 与 Wiro `2.0+` 后台可刷入，第三方 U-Boot 直接拒刷，避免分区布局不匹配引发异常
+- **Wiro U-Boot `webfix2.0` 与专用格式校验**：推出 512 字节 `WIRO-SBE1V1K` 封装格式（`sbe1v1k-2.01-wiro.bin`），仅 Wiro U-Boot `webfix2.0` 与 Wiro `2.0+` 后台可刷入，第三方 U-Boot 直接拒刷，避免分区布局不匹配引发异常
 - **新增实用功能**：新增 `luci-app-ledfancontrol` 灯光与风扇控制页、Wi-Fi 7 MSCS 重复流修复、保留配置升级自动重建 `opkg` 数据库、修复 ECM 导致系统负载虚高与 13 温区调速
 
 ## 固件亮点
@@ -143,8 +143,8 @@ Wiro 固件把 SBE1V1K 从原厂 Linux 5.4 + 闭源驱动，完整移植到 **�
 **问：刷完怎么登录？**
 答：浏览器打开 `http://192.168.30.1`，账号 `root`，初始密码 `password`。2.5G 口是 WAN 口，接光猫。
 
-**问：以后怎么升级？`sbe1v1k-2.0-wiro.bin` 和 `sbe1v1k-2.0-sysupgrade.bin` 选哪个？**
-答：在管理页面「系统 → 备份/升级」直接上传固件即可，不用再按 Reset。已在运行 Wiro `1.1.x` 的老用户后台升级（或搭配 AutoFlash 1.2.2 一键刷机）请选 `sbe1v1k-2.0-sysupgrade.bin`；已升级到 Wiro U-Boot `webfix2.0` 恢复页或 Wiro `2.0+` 后台升级请选 `sbe1v1k-2.0-wiro.bin`（第三方 U-Boot 无法刷入）。会员群会第一时间发布新版。
+**问：以后怎么升级？`sbe1v1k-2.01-wiro.bin` 和 `sbe1v1k-2.01-sysupgrade.bin` 选哪个？**
+答：在管理页面「系统 → 备份/升级」直接上传固件即可，不用再按 Reset。已在运行 Wiro `1.1.x` 的老用户后台升级（或搭配 AutoFlash 1.2.2 一键刷机）请选 `sbe1v1k-2.01-sysupgrade.bin`；已升级到 Wiro U-Boot `webfix2.0` 恢复页或 Wiro `2.0+` 后台升级请选 `sbe1v1k-2.01-wiro.bin`（第三方 U-Boot 无法刷入）。会员群会第一时间发布新版。
 
 **问：密钥能给别的设备用吗？**
 答：不能。一个密钥绑定一台设备，可刷 2 次。多台设备需要分别购买。
@@ -159,10 +159,10 @@ Wiro 固件把 SBE1V1K 从原厂 Linux 5.4 + 闭源驱动，完整移植到 **�
 
 | 文件 | 用途 |
 |---|---|
-| `sbe1v1k-2.0-wiro.bin` | **Wiro 2.0 专用格式固件（推荐）**：供 Wiro U-Boot `webfix2.0` 恢复页 & Wiro `2.0+` 后台升级（第三方 U-Boot 拒刷） |
-| `sbe1v1k-2.0-sysupgrade.bin` | **Wiro 1.1.x 老用户过渡升级 / AutoFlash 1.2.2 使用**：已装 Wiro `1.1.x` 后台升级或搭配下方一键刷机 1.2.2 时选择 |
+| `sbe1v1k-2.01-wiro.bin` | **Wiro 2.01 专用格式固件（推荐）**：供 Wiro U-Boot `webfix2.0` 恢复页 & Wiro `2.0+` 后台升级（第三方 U-Boot 拒刷） |
+| `sbe1v1k-2.01-sysupgrade.bin` | **Wiro 1.1.x 老用户过渡升级 / AutoFlash 1.2.2 使用**：已装 Wiro `1.1.x` 后台升级或搭配下方一键刷机 1.2.2 时选择 |
 | `wiro-uboot-webfix2.0-sbe1v1k-chainloader.itb` | **Wiro U-Boot `webfix2.0` 升级包**：已装 `webfix1.9x` 的设备在恢复页「引导」页上传即可升级 |
-| `Wiro-AutoFlash-SBE1V1K-1.2.2.zip` | **一键刷机工具**（需要密钥；在软件里选择 `sbe1v1k-2.0-sysupgrade.bin`） |
+| `Wiro-AutoFlash-SBE1V1K-1.2.2.zip` | **一键刷机工具**（需要密钥；在软件里选择 `sbe1v1k-2.01-sysupgrade.bin`） |
 | `Wiro-Rescue-SBE1V1K-1.2.2.zip` | 救砖工具 |
 | `SBE1V1K-Flashing-Guide-ZH.pdf` | 刷机与救砖图文教程 |
 | `SHA256SUMS.txt` | 校验值 |
@@ -191,4 +191,4 @@ Wiro 固件把 SBE1V1K 从原厂 Linux 5.4 + 闭源驱动，完整移植到 **�
 
 本项目为非官方社区固件，与 Spectrum、Charter、Askey、Qualcomm 无关。刷机有风险，因刷机造成的损坏由使用者自行承担。
 
-<sub>SBE1V1K 刷机 · SBE1V1K Wiro 2.0 · SBE1V1K webfix2.0 · sbe1v1k-2.0-wiro.bin · SBE1V1K OpenWrt · SBE1V1K iStoreOS · Spectrum SBE1V1K firmware · Spectrum Wi-Fi 7 router OpenWrt · Askey RTQ7300T 刷机 · RTQ7300T OpenWrt · IPQ9574 OpenWrt · QCN9224 ath12k · Wi-Fi 7 路由器刷机 · 免拆机刷机 · 免 TTL 刷机 · 一键刷机 · 救砖</sub>
+<sub>SBE1V1K 刷机 · SBE1V1K Wiro 2.01 · SBE1V1K webfix2.0 · sbe1v1k-2.01-wiro.bin · SBE1V1K OpenWrt · SBE1V1K iStoreOS · Spectrum SBE1V1K firmware · Spectrum Wi-Fi 7 router OpenWrt · Askey RTQ7300T 刷机 · RTQ7300T OpenWrt · IPQ9574 OpenWrt · QCN9224 ath12k · Wi-Fi 7 路由器刷机 · 免拆机刷机 · 免 TTL 刷机 · 一键刷机 · 救砖</sub>
