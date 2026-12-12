@@ -191,4 +191,4 @@ Author **Orangeyoo** · QQ **50848** · member group **1061612207** (join after 
 
 This is an unofficial community firmware, not affiliated with Spectrum, Charter, Askey or Qualcomm. Flash at your own risk; damage caused by flashing is the user's responsibility.
 
-<sub>SBE1V1K flash · SBE1V1K Wiro 2.01 · SBE1V1K webfix2.0 · sbe1v1k-2.01-wiro.bin · SBE1V1K OpenWrt · SBE1V1K iStoreOS · Spectrum SBE1V1K firmware · Spectrum Wi-Fi 7 router OpenWrt · Askey RTQ7300T flashing · RTQ7300T OpenWrt · IPQ9574 OpenWrt · QCN9224 ath12k · Wi-Fi 7 router firmware · flash without disassembly · no-TTL flashing · one-click flash · unbrick</sub>
+<sub>SBE1V1K flash · SBE1V1K Wiro 2.01 · SBE1V1K webfix2.0 · SBE1V1K OpenWrt · SBE1V1K iStoreOS · Spectrum SBE1V1K firmware · Spectrum Wi-Fi 7 router OpenWrt · Askey RTQ7300T flashing · RTQ7300T OpenWrt · IPQ9574 OpenWrt · QCN9224 ath12k · Wi-Fi 7 router firmware · flash without disassembly · no-TTL flashing · one-click flash · unbrick</sub>
