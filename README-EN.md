@@ -143,8 +143,8 @@ A: Flashing a stock unit automatically produces a rescue package containing all 
 **Q: How do I log in after flashing?**
 A: Open `http://192.168.30.1` in a browser, user `root`, initial password `password`. The 2.5G port is WAN — connect it to your modem.
 
-**Q: How do I upgrade later? Which file should I choose (`sbe1v1k-2.01-wiro.bin` vs `sbe1v1k-2.01-sysupgrade.bin`)?**
-A: Upload the image in the admin UI under "System → Backup / Flash Firmware"; no Reset presses needed. Existing Wiro `1.1.x` users (and AutoFlash 1.2.2 users) should use `sbe1v1k-2.01-sysupgrade.bin`; units running Wiro U-Boot `webfix2.0` or Wiro `2.0+` should use `sbe1v1k-2.01-wiro.bin` (rejected by third-party U-Boots). New versions are announced in the member group first.
+**Q: How do I upgrade later? Which file should I choose (`sbe1v1k-2.01-wiro.bin` vs `sbe1v1k-2.01-wiro.bin`)?**
+A: Upload the image in the admin UI under "System → Backup / Flash Firmware"; no Reset presses needed. Existing Wiro `1.1.x` users (and AutoFlash 1.2.2 users) should use `sbe1v1k-2.01-wiro.bin`; units running Wiro U-Boot `webfix2.0` or Wiro `2.0+` should use `sbe1v1k-2.01-wiro.bin` (rejected by third-party U-Boots). New versions are announced in the member group first.
 
 **Q: Can one key be used on another device?**
 A: No. One key is bound to one device and covers 2 flashes. Additional devices need their own keys.
@@ -160,10 +160,10 @@ A: Pick **SBE1V1K** for a one-click no-TTL **Qualcomm tri-band Wi-Fi 7 (6GHz 320
 | File | Purpose |
 |---|---|
 | `sbe1v1k-2.01-wiro.bin` | **Wiro 2.01 container firmware (recommended)**: for Wiro U-Boot `webfix2.0` web recovery & Wiro `2.0+` LuCI upgrades (rejected by third-party U-Boots) |
-| `sbe1v1k-2.01-sysupgrade.bin` | **Wiro 1.1.x upgrade / AutoFlash 1.2.2**: for in-system upgrades from Wiro `1.1.x` or flashing with AutoFlash 1.2.2 |
+| `sbe1v1k-2.01-wiro.bin` | **Wiro 1.1.x upgrade / AutoFlash 1.2.2**: for in-system upgrades from Wiro `1.1.x` or flashing with AutoFlash 1.2.2 |
 | `wiro-uboot-webfix2.0-sbe1v1k-chainloader.itb` | **Wiro U-Boot `webfix2.0` upgrade**: upload in U-Boot web recovery "Bootloader" tab on existing `webfix1.9x` units |
-| `Wiro-AutoFlash-SBE1V1K-1.2.2.zip` | **One-click flashing tool** (requires a key; select `sbe1v1k-2.01-sysupgrade.bin` in the app) |
-| `Wiro-Rescue-SBE1V1K-1.2.2.zip` | Rescue tool |
+| `Wiro-AutoFlash-SBE1V1K-2.0.zip` | **One-click flashing tool** (requires a key; select `sbe1v1k-2.01-wiro.bin` in the app) |
+| `Wiro-Rescue-SBE1V1K-2.0.zip` | Rescue tool |
 | `SBE1V1K-Flashing-Guide-ZH.pdf` | Illustrated flashing & rescue guide (Chinese) |
 | `SHA256SUMS.txt` | Checksums |
 
