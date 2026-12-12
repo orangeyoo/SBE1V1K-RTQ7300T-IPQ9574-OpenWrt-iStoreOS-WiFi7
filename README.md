@@ -143,8 +143,8 @@ Wiro 固件把 SBE1V1K 从原厂 Linux 5.4 + 闭源驱动，完整移植到 **�
 **问：刷完怎么登录？**
 答：浏览器打开 `http://192.168.30.1`，账号 `root`，初始密码 `password`。2.5G 口是 WAN 口，接光猫。
 
-**问：以后怎么升级？`sbe1v1k-2.01-wiro.bin` 和 `sbe1v1k-2.01-sysupgrade.bin` 选哪个？**
-答：在管理页面「系统 → 备份/升级」直接上传固件即可，不用再按 Reset。已在运行 Wiro `1.1.x` 的老用户后台升级（或搭配 AutoFlash 1.2.2 一键刷机）请选 `sbe1v1k-2.01-sysupgrade.bin`；已升级到 Wiro U-Boot `webfix2.0` 恢复页或 Wiro `2.0+` 后台升级请选 `sbe1v1k-2.01-wiro.bin`（第三方 U-Boot 无法刷入）。会员群会第一时间发布新版。
+**问：以后怎么升级？`sbe1v1k-2.01-wiro.bin` 和 `sbe1v1k-2.01-wiro.bin` 选哪个？**
+答：在管理页面「系统 → 备份/升级」直接上传固件即可，不用再按 Reset。已在运行 Wiro `1.1.x` 的老用户后台升级（或搭配 AutoFlash 1.2.2 一键刷机）请选 `sbe1v1k-2.01-wiro.bin`；已升级到 Wiro U-Boot `webfix2.0` 恢复页或 Wiro `2.0+` 后台升级请选 `sbe1v1k-2.01-wiro.bin`（第三方 U-Boot 无法刷入）。会员群会第一时间发布新版。
 
 **问：密钥能给别的设备用吗？**
 答：不能。一个密钥绑定一台设备，可刷 2 次。多台设备需要分别购买。
@@ -160,10 +160,10 @@ Wiro 固件把 SBE1V1K 从原厂 Linux 5.4 + 闭源驱动，完整移植到 **�
 | 文件 | 用途 |
 |---|---|
 | `sbe1v1k-2.01-wiro.bin` | **Wiro 2.01 专用格式固件（推荐）**：供 Wiro U-Boot `webfix2.0` 恢复页 & Wiro `2.0+` 后台升级（第三方 U-Boot 拒刷） |
-| `sbe1v1k-2.01-sysupgrade.bin` | **Wiro 1.1.x 老用户过渡升级 / AutoFlash 1.2.2 使用**：已装 Wiro `1.1.x` 后台升级或搭配下方一键刷机 1.2.2 时选择 |
+| `sbe1v1k-2.01-wiro.bin` | **Wiro 1.1.x 老用户过渡升级 / AutoFlash 1.2.2 使用**：已装 Wiro `1.1.x` 后台升级或搭配下方一键刷机 1.2.2 时选择 |
 | `wiro-uboot-webfix2.0-sbe1v1k-chainloader.itb` | **Wiro U-Boot `webfix2.0` 升级包**：已装 `webfix1.9x` 的设备在恢复页「引导」页上传即可升级 |
-| `Wiro-AutoFlash-SBE1V1K-1.2.2.zip` | **一键刷机工具**（需要密钥；在软件里选择 `sbe1v1k-2.01-sysupgrade.bin`） |
-| `Wiro-Rescue-SBE1V1K-1.2.2.zip` | 救砖工具 |
+| `Wiro-AutoFlash-SBE1V1K-2.0.zip` | **一键刷机工具**（需要密钥；在软件里选择 `sbe1v1k-2.01-wiro.bin`） |
+| `Wiro-Rescue-SBE1V1K-2.0.zip` | 救砖工具 |
 | `SBE1V1K-Flashing-Guide-ZH.pdf` | 刷机与救砖图文教程 |
 | `SHA256SUMS.txt` | 校验值 |
 
