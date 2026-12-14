@@ -1,0 +1,36 @@
+#!/bin/sh /etc/rc.common
+# SBE1V1K: enforce matching Wiro-Orangeyoo-webfix U-Boot at boot.
+# Existing units running webfix1.9x and new units running webfix2.0 pass
+# immediately. Units force-flashed via third-party/stock U-Boot have Wi-Fi
+# and NSS offload disabled with a clear recovery notice while LAN stays up.
+START=98
+
+start() {
+	local uver=""
+	[ -r /proc/device-tree/chosen/u-boot,version ] && \
+		uver=$(tr -d '\0' < /proc/device-tree/chosen/u-boot,version 2>/dev/null)
+
+	case "$uver" in
+		*Wiro-Orangeyoo-webfix*)
+			rm -f /tmp/sbe_uboot_mismatch
+			return 0
+			;;
+	esac
+
+	printf '%s\n' "${uver:-unknown}" > /tmp/sbe_uboot_mismatch
+	logger -t sbe-uboot-guard "Incompatible U-Boot detected (${uver:-unknown}); disabling Wi-Fi and NSS offload."
+	echo "sbe-uboot-guard: incompatible U-Boot (${uver:-unknown}), please flash matching Wiro U-Boot" > /dev/kmsg 2>/dev/null
+
+	wifi down >/dev/null 2>&1 || true
+	[ -x /etc/init.d/qca-nss-ecm ] && /etc/init.d/qca-nss-ecm stop >/dev/null 2>&1 || true
+
+	if ! grep -q "Wiro U-Boot" /etc/banner 2>/dev/null; then
+		cat >> /etc/banner <<'EOF'
+
+================================================================
+  [WARNING] 检测到非配套 U-Boot，已禁用无线与硬件加速。
+  请先刷入配套 Wiro U-Boot (webfix2.0) 后再使用本固件。
+================================================================
+EOF
+	fi
+}

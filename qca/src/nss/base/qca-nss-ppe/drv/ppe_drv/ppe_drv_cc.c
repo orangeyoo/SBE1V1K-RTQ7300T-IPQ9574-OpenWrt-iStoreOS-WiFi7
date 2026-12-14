@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: ISC
  */
 
+#include <linux/mm.h>
 #include <linux/vmalloc.h>
 #include <linux/skbuff.h>
 #include <linux/in.h>
@@ -168,6 +169,11 @@ static void ppe_drv_cc_process_v4(ppe_drv_cc_t cc, struct flow_keys *keys, struc
 	}
 
 	pcf = flow->pcf.v4;
+	if (unlikely(!pcf || !virt_addr_valid(pcf) || !pcf->conn)) {
+		spin_unlock_bh(&p->lock);
+		ppe_drv_stats_inc(&p->stats.gen_stats.v4_flush_conn_not_found);
+		return;
+	}
 	cn = pcf->conn;
 	pcr = (pcf == &cn->pcf) ? &cn->pcr : &cn->pcf;
 
@@ -242,6 +248,11 @@ static void ppe_drv_cc_process_v6(ppe_drv_cc_t cc, struct flow_keys *keys, struc
 	}
 
 	pcf = flow->pcf.v6;
+	if (unlikely(!pcf || !virt_addr_valid(pcf) || !pcf->conn)) {
+		spin_unlock_bh(&p->lock);
+		ppe_drv_stats_inc(&p->stats.gen_stats.v6_flush_conn_not_found);
+		return;
+	}
 	cn = pcf->conn;
 	pcr = (pcf == &cn->pcf) ? &cn->pcr : &cn->pcf;
 

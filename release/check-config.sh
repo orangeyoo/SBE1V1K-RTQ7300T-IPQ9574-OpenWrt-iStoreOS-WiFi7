@@ -1,5 +1,4 @@
 #!/bin/sh
-# Copyright (c) 2026 Orangeyoo <Orangeyoo@50848>
 # Assert the resolved .config still carries every release-critical setting.
 set -eu
 C=${1:-.config}
@@ -22,6 +21,9 @@ need 'CONFIG_PACKAGE_kmod-qca-nss-dp=y'
 need 'CONFIG_PACKAGE_kmod-qca-nss-ecm-standard=y'
 need 'CONFIG_PACKAGE_kmod-qca-nss-ppe-ds=y'
 need 'CONFIG_PACKAGE_kmod-leds-pwm=y'	# status LED is on the PWM block
+need 'CONFIG_PACKAGE_kmod-hwmon-pwmfan=y'	# cooling fan on the same block: what the fan page drives
+need 'CONFIG_PACKAGE_luci-app-ledfancontrol=y'
+need 'CONFIG_PACKAGE_luci-i18n-ledfancontrol-zh-cn=y'
 # QCA feed overrides must be active (see release/feeds.sh)
 grep -q '^CONFIG_OVERRIDE_PKGS="hostapd mac80211 qca-nss-dp qca-ssdk wifi-scripts"$' "$C" || { echo "check-config: feed overrides differ: $(grep ^CONFIG_OVERRIDE_PKGS "$C")"; fail=1; }
 for d in prpl_freedom qcom_alxx qcom_db-al01-c2 qcom_rdp433; do

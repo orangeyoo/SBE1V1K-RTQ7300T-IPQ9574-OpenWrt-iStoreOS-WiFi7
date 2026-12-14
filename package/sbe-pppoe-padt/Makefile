@@ -1,9 +1,3 @@
-#
-# Copyright (c) 2026 Orangeyoo <Orangeyoo@50848>
-#
-# SPDX-License-Identifier: GPL-2.0-or-later
-#
-
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=sbe-pppoe-padt

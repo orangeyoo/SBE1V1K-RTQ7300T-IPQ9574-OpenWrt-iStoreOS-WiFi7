@@ -1,7 +1,7 @@
 include $(TOPDIR)/rules.mk
 PKG_NAME:=orangeyoo-defaults
 PKG_VERSION:=1.0
-PKG_RELEASE:=17
+PKG_RELEASE:=20
 include $(INCLUDE_DIR)/package.mk
 define Package/orangeyoo-defaults
   SECTION:=base
@@ -23,6 +23,8 @@ define Package/orangeyoo-defaults/install
 	$(INSTALL_BIN) ./files/etc/init.d/factory-wireless $(1)/etc/init.d/
 	$(INSTALL_BIN) ./files/usr/sbin/factory-wireless-layout $(1)/usr/sbin/
 	$(INSTALL_BIN) ./files/etc/init.d/sbe-wifi-guard $(1)/etc/init.d/
+	$(INSTALL_BIN) ./files/etc/init.d/sbe-opkg-db $(1)/etc/init.d/
+	$(INSTALL_BIN) ./files/etc/init.d/sbe-uboot-guard $(1)/etc/init.d/
 	$(INSTALL_DIR) $(1)/etc/uci-defaults
 	$(CP) ./files/etc/uci-defaults/. $(1)/etc/uci-defaults/
 	$(INSTALL_DIR) $(1)/usr/share/ucode/luci

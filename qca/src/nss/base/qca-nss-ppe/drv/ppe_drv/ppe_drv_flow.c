@@ -167,6 +167,10 @@ void ppe_drv_flow_v6_stats_update(struct ppe_drv_v6_conn_flow *pcf)
 		return;
 	}
 
+	if (unlikely(!ppe_drv_flow_ptr_valid(ppe_drv_gbl, pf))) {
+		return;
+	}
+
 	err = fal_flow_counter_get(PPE_DRV_SWITCH_ID, pf->index, &flow_cntrs);
 	if (err != SW_OK) {
 		ppe_drv_warn("%p: failed to get stats for flow at index: %u", pf, pf->index);
@@ -244,6 +248,10 @@ void ppe_drv_flow_v4_stats_update(struct ppe_drv_v4_conn_flow *pcf)
 	uint8_t service_class;
 
 	if (pcf->tx_port == NULL || pcf->rx_port == NULL) {
+		return;
+	}
+
+	if (unlikely(!ppe_drv_flow_ptr_valid(ppe_drv_gbl, pf))) {
 		return;
 	}
 
@@ -1052,7 +1060,7 @@ bool ppe_drv_flow_v6_pri_profile_get(struct ppe_drv_v6_conn_flow *pcf, struct pp
 		 * Get the reverse flow table entry if present.
 		 */
 		reverse_flow = ppe_drv_flow_v6_get(&reverse_tuple);
-		if (reverse_flow) {
+		if (reverse_flow && reverse_flow->pcf.v6) {
 			*pri_profile = reverse_flow->pri_profile;
 			pcf->rfs_core = reverse_flow->pcf.v6->rfs_core;
 			ppe_drv_trace("pcf %p: Pri profile same as reverse flow: %u\n", pcf, evp_pri_profile);
@@ -2680,7 +2688,7 @@ bool ppe_drv_flow_v4_pri_profile_get(struct ppe_drv_v4_conn_flow *pcf, struct pp
 		 * Get the reverse flow table entry if present.
 		 */
 		reverse_flow = ppe_drv_flow_v4_get(&reverse_tuple);
-		if (reverse_flow) {
+		if (reverse_flow && reverse_flow->pcf.v4) {
 			*pri_profile = reverse_flow->pri_profile;
 			pcf->rfs_core = reverse_flow->pcf.v4->rfs_core;
 			ppe_drv_trace("pcf %p: Pri profile same as reverse flow: %u\n", pcf, evp_pri_profile);
@@ -3155,11 +3163,14 @@ bool ppe_drv_flow_del(struct ppe_drv_flow *pf)
 	}
 
 	/*
-	 * Update the shadow copy
+	 * Update the shadow copy and break the back-pointer so a deleted slot
+	 * can never lead any caller back to a freed connection-flow.
 	 */
 	pf->flags = 0;
 	pf->type = 0;
 	pf->entry_type = 0;
+	pf->service_code = 0;
+	pf->pcf.v4 = NULL;
 
 	/*
 	 * Free the dynamically allocated flow_cfg memory

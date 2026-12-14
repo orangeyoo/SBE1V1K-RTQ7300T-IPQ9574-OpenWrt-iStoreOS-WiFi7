@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: ISC
  */
 
+#include <linux/mm.h>
 #include <linux/if_vlan.h>
 #if defined(NSS_VLAN_BASED_DSA_SUPPORT) || defined(NSS_ATH_HDR_BASED_DSA_SUPPORT)
 #include <linux/dsa/8021q.h>
@@ -2743,13 +2744,27 @@ static bool ppe_drv_v6_flow_check(struct ppe_drv_v6_conn_flow *pcf)
 static bool ppe_drv_v6_flow_del(struct ppe_drv_v6_conn_flow *pcf)
 {
 	struct ppe_drv *p = ppe_drv_gbl;
-	struct ppe_drv_flow *flow = pcf->pf;
-	struct ppe_drv_flow_tree_id_data *tree_id_data = &(pcf->fl_mdata.tree_id_data);
+	struct ppe_drv_flow *flow;
+	struct ppe_drv_flow_tree_id_data *tree_id_data;
 	struct ppe_drv_fse_rule_info fse_info = {0};
 	uint8_t service_class;
 	struct ppe_drv_port *tx_port = NULL;
 	struct ppe_drv_port *rx_port = NULL;
 
+	if (unlikely(!pcf || !virt_addr_valid(pcf))) {
+		ppe_drv_stats_inc(&p->stats.comm_stats[PPE_DRV_CONN_TYPE_FLOW].v6_flow_del_fail_invalid_ptr);
+		ppe_drv_warn("%p: refusing to delete a v6 flow for an invalid connection-flow", pcf);
+		return false;
+	}
+
+	flow = pcf->pf;
+	if (unlikely(!ppe_drv_flow_ptr_valid(p, flow) || flow->pcf.v6 != pcf)) {
+		ppe_drv_stats_inc(&p->stats.comm_stats[PPE_DRV_CONN_TYPE_FLOW].v6_flow_del_fail_invalid_ptr);
+		ppe_drv_warn("%p: refusing to delete a v6 flow whose entry pointer is %p", pcf, flow);
+		return false;
+	}
+
+	tree_id_data = &(pcf->fl_mdata.tree_id_data);
 	ppe_drv_trace("%p, flow deletion request for flow-idx: %d host-idx: %u", pcf, flow->index, flow->host->index);
 
 	/*
@@ -2802,6 +2817,7 @@ static bool ppe_drv_v6_flow_del(struct ppe_drv_v6_conn_flow *pcf)
 	 * Clear the host Qdisc information for the deleted flow
 	 */
 	ppe_drv_flow_v6_host_qdisc_info_del(pcf, flow->index);
+	pcf->pf = NULL;
 
 	/*
 	 * Update stats
@@ -3340,6 +3356,11 @@ ppe_drv_ret_t ppe_drv_v6_get_conn_stats(struct ppe_drv_v6_flow_conn_stats *conn_
 	}
 
 	pcf = flow->pcf.v6;
+	if (unlikely(!pcf || !virt_addr_valid(pcf) || !pcf->conn)) {
+		spin_unlock_bh(&p->lock);
+		ppe_drv_stats_inc(&stats->v6_stats_conn_not_found);
+		return PPE_DRV_RET_FAILURE_NO_MATCHING_CONN;
+	}
 
 	/*
 	 * Get connection.
@@ -3773,6 +3794,9 @@ ppe_drv_ret_t ppe_drv_v6_flush(struct ppe_drv_v6_conn *cn)
 		ppe_drv_warn("%p: deletion of flow failed: %p", p, pcf);
 		return PPE_DRV_RET_FAILURE_FLUSH_FAIL;
 	}
+	if (pcf) {
+		hlist_del_init(&pcf->hnode);
+	}
 
 	/*
 	 * pcf->conn is not touched above, so pcr can be derived here safely.
@@ -3905,7 +3929,15 @@ struct ppe_drv_flow *ppe_drv_v6_flow_hash_tuple_find(struct ppe_drv_v6_5tuple *t
 		 * return the cn when flow_rule_id and 5tuple matched with flow
 		 * direction.
 		 */
-		if (ppe_drv_v6_addr_equal(pcf->match_src_ip, tuple->flow_ip)
+		/*
+		 * sbe: same as the IPv4 matchers -- an entry that is not bound to a live
+		 * flow, or whose PPE_VALID bit is clear, has already been deleted and
+		 * must not be handed out. These two used to return pcf->pf unchecked.
+		 */
+		if (ppe_drv_flow_ptr_valid(ppe_drv_gbl, pcf->pf)
+				&& (pcf->pf->flags & PPE_DRV_FLOW_VALID)
+				&& pcf->pf->pcf.v6 == pcf
+				&& ppe_drv_v6_addr_equal(pcf->match_src_ip, tuple->flow_ip)
 				&& ppe_drv_v6_addr_equal(pcf->match_dest_ip, tuple->return_ip)
 				&& pcf->match_src_ident == tuple->flow_ident
 				&& pcf->match_dest_ident == tuple->return_ident
@@ -3932,7 +3964,15 @@ struct ppe_drv_flow *ppe_drv_v6_flow_hash_tuple_find_by_dev(struct ppe_drv_v6_5t
 		 * return the flow when incoming device and 5tuple matched with flow
 		 * direction.
 		 */
-		if (ppe_drv_v6_addr_equal(pcf->match_src_ip, tuple->flow_ip)
+		/*
+		 * sbe: same as the IPv4 matchers -- an entry that is not bound to a live
+		 * flow, or whose PPE_VALID bit is clear, has already been deleted and
+		 * must not be handed out. These two used to return pcf->pf unchecked.
+		 */
+		if (ppe_drv_flow_ptr_valid(ppe_drv_gbl, pcf->pf)
+				&& (pcf->pf->flags & PPE_DRV_FLOW_VALID)
+				&& pcf->pf->pcf.v6 == pcf
+				&& ppe_drv_v6_addr_equal(pcf->match_src_ip, tuple->flow_ip)
 				&& ppe_drv_v6_addr_equal(pcf->match_dest_ip, tuple->return_ip)
 				&& pcf->match_src_ident == tuple->flow_ident
 				&& pcf->match_dest_ident == tuple->return_ident
@@ -4000,6 +4040,11 @@ ppe_drv_ret_t ppe_drv_v6_rfs_destroy(struct ppe_drv_v6_rule_destroy *destroy)
 	}
 
 	pcf = flow->pcf.v6;
+	if (unlikely(!pcf || !virt_addr_valid(pcf) || pcf->pf != flow)) {
+		spin_unlock_bh(&p->lock);
+		ppe_drv_stats_inc(&comm_stats->v6_destroy_rfs_fail);
+		return PPE_DRV_RET_FAILURE_DESTROY_FAIL;
+	}
 	cn = ppe_drv_v6_conn_flow_conn_get(pcf);
 	if (!ppe_drv_v6_flow_del(pcf)) {
 		spin_unlock_bh(&p->lock);
@@ -4066,6 +4111,30 @@ ppe_drv_ret_t ppe_drv_v6_assist_rule_destroy(struct ppe_drv_v6_rule_destroy *des
 	}
 
 	pcf = flow->pcf.v6;
+	if (unlikely(!pcf || !virt_addr_valid(pcf))) {
+		ppe_drv_stats_inc(&comm_stats->v6_assist_rule_destroy_fail_stale_flow);
+		if (net_ratelimit()) {
+			ppe_drv_warn("%p: stale v6 flow entry idx %u type %u entry_type %u flags 0x%x "
+					"carries no valid connection-flow (%p), skipping",
+					p, flow->index, flow->type, flow->entry_type, flow->flags, pcf);
+		}
+		spin_unlock_bh(&p->lock);
+		return PPE_DRV_RET_FAILURE_DESTROY_FAIL;
+	}
+
+	if (unlikely(pcf->pf != flow)) {
+		ppe_drv_stats_inc(&comm_stats->v6_assist_rule_destroy_fail_stale_flow);
+		if (net_ratelimit()) {
+			ppe_drv_warn("%p: stale v6 flow entry idx %u type %u entry_type %u flags 0x%x "
+					"points at connection-flow %p which belongs to flow %p "
+					"(conn %p), skipping",
+					p, flow->index, flow->type, flow->entry_type, flow->flags,
+					pcf, pcf->pf, pcf->conn);
+		}
+		spin_unlock_bh(&p->lock);
+		return PPE_DRV_RET_FAILURE_DESTROY_FAIL;
+	}
+
 	if (unlikely(!ppe_drv_v6_conn_flow_flags_check(pcf, PPE_DRV_V6_CONN_FLAG_FLOW_RFS_PPE_ASSIST))) {
 		spin_unlock_bh(&p->lock);
 		ppe_drv_stats_inc(&comm_stats->v6_assist_rule_destroy_fail_not_rfs_rule);
@@ -4140,6 +4209,11 @@ ppe_drv_ret_t ppe_drv_v6_policer_flow_destroy(struct ppe_drv_v6_rule_destroy *de
 	}
 
 	pcf = flow->pcf.v6;
+	if (unlikely(!pcf || !virt_addr_valid(pcf) || pcf->pf != flow || !pcf->conn)) {
+		spin_unlock_bh(&p->lock);
+		ppe_drv_stats_inc(&comm_stats->v6_destroy_policer_fail);
+		return PPE_DRV_RET_FAILURE_DESTROY_FAIL;
+	}
 	cn = ppe_drv_v6_conn_flow_conn_get(pcf);
 	pcr = (pcf == &cn->pcf) ? &cn->pcr : &cn->pcf;
 
@@ -4153,6 +4227,7 @@ ppe_drv_ret_t ppe_drv_v6_policer_flow_destroy(struct ppe_drv_v6_rule_destroy *de
 			ppe_drv_warn("%p: deletion of flow failed: %p", p, pcf);
 			return PPE_DRV_RET_FAILURE_DESTROY_FAIL;
 		}
+		hlist_del_init(&pcf->hnode);
 	}
 
 	/*
@@ -4616,6 +4691,7 @@ ppe_drv_ret_t ppe_drv_v6_destroy(struct ppe_drv_v6_rule_destroy *destroy)
 		ppe_drv_warn("%p: deletion of flow failed: %p", p, pcf);
 		return PPE_DRV_RET_FAILURE_DESTROY_FAIL;
 	}
+	hlist_del_init(&pcf->hnode);
 
 	/*
 	 * Find the other flow associated with this connection.

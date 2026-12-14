@@ -236,6 +236,8 @@ struct hostapd_mscs_ctxt {
 	u8 available_idx;
 	struct hostapd_tclas_elements flow_info[HOSTAPD_MSCS_MAX_FLOW_ENTRIES];
 	u16 assoc_req_status;
+	/* Set when the flow table was first found full; logged once */
+	u8 flow_table_full;
 };
 
 struct hostapd_tclas_mask_elem {

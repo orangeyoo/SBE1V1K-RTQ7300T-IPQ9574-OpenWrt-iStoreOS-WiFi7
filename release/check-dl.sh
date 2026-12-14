@@ -1,5 +1,4 @@
 #!/bin/sh
-# Copyright (c) 2026 Orangeyoo <Orangeyoo@50848>
 # Every source archive that make download fetched must match release/pins/dl.sha256.
 # Archives not listed are reported (new package) and fail the check.
 # Usage: release/check-dl.sh [--update]   (--update rewrites the pin file)

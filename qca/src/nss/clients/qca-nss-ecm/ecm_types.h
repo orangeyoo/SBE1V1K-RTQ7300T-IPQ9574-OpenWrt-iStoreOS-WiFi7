@@ -570,11 +570,19 @@ static inline bool ecm_debugfs_lookup(const char *name, struct dentry *parent, s
 
 #if defined(CONFIG_DYNAMIC_DEBUG)
 /*
- * Compile messages for dynamic enable/disable
+ * Compile messages for dynamic enable/disable (honor DEBUG_LEVEL for hot-path INFO/TRACE)
  */
 #define DEBUG_WARN(s, ...) pr_debug("%s[%d]:" s, __FUNCTION__, __LINE__, ##__VA_ARGS__)
+#if (DEBUG_LEVEL < 3)
+#define DEBUG_INFO(s, ...) no_printk("%s[%d]:" s, __FUNCTION__, __LINE__, ##__VA_ARGS__)
+#else
 #define DEBUG_INFO(s, ...) pr_debug("%s[%d]:" s, __FUNCTION__, __LINE__, ##__VA_ARGS__)
+#endif
+#if (DEBUG_LEVEL < 4)
+#define DEBUG_TRACE(s, ...) no_printk("%s[%d]:" s, __FUNCTION__, __LINE__, ##__VA_ARGS__)
+#else
 #define DEBUG_TRACE(s, ...) pr_debug("%s[%d]:" s, __FUNCTION__, __LINE__, ##__VA_ARGS__)
+#endif
 #else
 
 /*

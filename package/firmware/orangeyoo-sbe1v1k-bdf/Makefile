@@ -1,5 +1,5 @@
 #
-# Copyright (c) 2026 Orangeyoo <Orangeyoo@50848>
+# Copyright (c) 2026 Orangeyoo
 #
 # SPDX-License-Identifier: GPL-2.0
 #

@@ -1,5 +1,4 @@
 #!/bin/bash
-# Copyright (c) 2026 Orangeyoo <Orangeyoo@50848>
 # Release gate. Every check must PASS before a build may be published.
 #
 # Usage: release/gate.sh <version> [--selftest]

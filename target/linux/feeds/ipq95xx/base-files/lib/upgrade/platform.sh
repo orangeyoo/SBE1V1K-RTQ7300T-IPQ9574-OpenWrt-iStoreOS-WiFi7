@@ -30,8 +30,29 @@ RAMFS_COPY_BIN="/usr/bin/dumpimage /usr/sbin/ubiattach /usr/sbin/ubidetach
 #   raw  - kernel32 image: FIT kernel padded to 32 MiB, squashfs at 32 MiB
 #   tar  - OpenWrt sysupgrade tar: CONTROL (BOARD=askey_sbe1v1k), kernel, root
 # Single eMMC bank: kernel -> partition "kernel" (P26), rootfs -> "rootfs" (P27).
+sbe1v1k_check_uboot() {
+	local uver
+	[ -r /proc/device-tree/chosen/u-boot,version ] || {
+		echo "Error: missing U-Boot identity; this firmware requires Wiro-Orangeyoo-webfix U-Boot. Abort..."
+		return 1
+	}
+	uver=$(tr -d '\0' < /proc/device-tree/chosen/u-boot,version 2>/dev/null)
+	case "$uver" in
+		*Wiro-Orangeyoo-webfix*)
+			return 0
+			;;
+		*)
+			echo "Error: incompatible U-Boot ($uver); please flash matching Wiro U-Boot first. Abort..."
+			return 1
+			;;
+	esac
+}
+
 sbe1v1k_image_format() {
-	if [ "$(dd if="$1" bs=1 skip=257 count=5 2>/dev/null)" = "ustar" ]; then
+	if [ "$(dd if="$1" bs=1 count=12 2>/dev/null)" = "WIRO-SBE1V1K" ] && \
+	   [ "$(dd if="$1" bs=512 skip=65537 count=1 2>/dev/null | hexdump -v -n 4 -e '1/1 "%.2x"')" = "68737173" ]; then
+		echo wiro
+	elif [ "$(dd if="$1" bs=1 skip=257 count=5 2>/dev/null)" = "ustar" ]; then
 		echo tar
 	elif [ "$(dd if="$1" bs=512 skip=65536 count=1 2>/dev/null | hexdump -v -n 4 -e '1/1 "%.2x"')" = "68737173" ]; then
 		echo raw
@@ -59,7 +80,16 @@ sbe1v1k_part_bytes() {
 # a 1100 MiB kernel32 image and a tar with a 40 MiB kernel member passed).
 sbe1v1k_check_image() {
 	local img="$1" size kbytes rbytes ksize rsize
+	sbe1v1k_check_uboot || return 1
 	case "$(sbe1v1k_image_format "$img")" in
+	wiro)
+		[ "$(dd if="$img" bs=512 skip=1 count=1 2>/dev/null | hexdump -v -n 4 -e '1/1 "%.2x"')" = "d00dfeed" ] || {
+			echo "Error: no FIT kernel after WIRO header in "$img". Abort..."; return 1; }
+		rbytes=$(sbe1v1k_part_bytes "$(find_mmc_part rootfs)" $((1024 * 1048576)))
+		size=$(wc -c < "$img")
+		{ [ "$size" -gt $((32 * 1048576 + 512)) ] && [ "$size" -le $((32 * 1048576 + 512 + rbytes)) ]; } || {
+			echo "Error: "$img" is $size bytes; WIRO kernel32 layout holds 512 + 32 MiB + $rbytes bytes. Abort..."; return 1; }
+		;;
 	raw)
 		[ "$(dd if="$img" bs=4 count=1 2>/dev/null | hexdump -v -n 4 -e '1/1 "%.2x"')" = "d00dfeed" ] || {
 			echo "Error: no FIT kernel at offset 0 of \"$img\". Abort..."; return 1; }
@@ -113,6 +143,10 @@ sbe1v1k_do_upgrade() {
 		return 1
 	fi
 	case "$(sbe1v1k_image_format "$img")" in
+	wiro)
+		dd if="$img" bs=512 skip=1 count=65536 2>/dev/null | dd of="$kerneldev" bs=1M conv=fsync 2>/dev/null &&
+		dd if="$img" bs=512 skip=65537 2>/dev/null | dd of="$rootdev" bs=1M conv=fsync 2>/dev/null
+		;;
 	raw)
 		dd if="$img" bs=1M count=32 of="$kerneldev" conv=fsync 2>/dev/null &&
 		dd if="$img" bs=1M skip=32 of="$rootdev" conv=fsync 2>/dev/null

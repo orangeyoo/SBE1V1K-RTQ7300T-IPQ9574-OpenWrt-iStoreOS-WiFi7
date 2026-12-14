@@ -5,6 +5,7 @@
 
 #include <linux/version.h>
 #include <net/vxlan.h>
+#include <linux/mm.h>
 #if defined(NSS_VLAN_BASED_DSA_SUPPORT) || defined(NSS_ATH_HDR_BASED_DSA_SUPPORT)
 #include <linux/dsa/8021q.h>
 #include <net/dsa.h>
@@ -2203,15 +2204,43 @@ static bool ppe_drv_v4_flow_check(struct ppe_drv_v4_conn_flow *pcf)
 static bool ppe_drv_v4_flow_del(struct ppe_drv_v4_conn_flow *pcf)
 {
 	struct ppe_drv *p = ppe_drv_gbl;
-	struct ppe_drv_flow *flow = pcf->pf;
+	struct ppe_drv_flow *flow;
 #ifdef PPE_TUNNEL_ENABLE
-	struct ppe_drv_v4_conn *cn = pcf->conn;
+	struct ppe_drv_v4_conn *cn;
 #endif
 	struct ppe_drv_flow_tree_id_data *tree_id_data = &(pcf->fl_mdata.tree_id_data);
 	struct ppe_drv_fse_rule_info fse_info = {0};
 	uint8_t service_class;
 	struct ppe_drv_port *tx_port = NULL;
 	struct ppe_drv_port *rx_port = NULL;
+
+	/*
+	 * sbe: these two pointers are meant to stay valid for as long as the flow
+	 * entry exists, and normally they do. They do not always: a connection-flow
+	 * that the flow table still points at after its connection was freed
+	 * arrives here with a garbage ->pf, and the ->flags read further down then
+	 * faults in timer softirq and takes the whole router down (field report,
+	 * one occurrence in ~9.3e5 RFS rule destroys). A value that is not a live
+	 * kernel mapping cannot be one of our flow entries, so report the deletion
+	 * as failed and let the caller carry on. Nothing has been modified yet at
+	 * this point, so returning here leaves no half-deleted state behind.
+	 */
+	if (unlikely(!pcf || !virt_addr_valid(pcf))) {
+		ppe_drv_stats_inc(&p->stats.comm_stats[PPE_DRV_CONN_TYPE_FLOW].v4_flow_del_fail_invalid_ptr);
+		ppe_drv_warn("%p: refusing to delete a flow for an invalid connection-flow", pcf);
+		return false;
+	}
+
+	flow = pcf->pf;
+#ifdef PPE_TUNNEL_ENABLE
+	cn = pcf->conn;
+#endif
+
+	if (unlikely(!ppe_drv_flow_ptr_valid(p, flow) || flow->pcf.v4 != pcf)) {
+		ppe_drv_stats_inc(&p->stats.comm_stats[PPE_DRV_CONN_TYPE_FLOW].v4_flow_del_fail_invalid_ptr);
+		ppe_drv_warn("%p: refusing to delete a flow whose entry pointer is %p", pcf, flow);
+		return false;
+	}
 
 	ppe_drv_trace("%p, flow deletion request for flow-idx: %d host-idx: %u", pcf, flow->index, flow->host->index);
 
@@ -2275,6 +2304,7 @@ static bool ppe_drv_v4_flow_del(struct ppe_drv_v4_conn_flow *pcf)
 	 * Clear the host Qdisc information for the deleted flow
 	 */
 	ppe_drv_flow_v4_host_qdisc_info_del(pcf, flow->index);
+	pcf->pf = NULL;
 
 	/*
 	 * Update stats
@@ -2670,6 +2700,11 @@ ppe_drv_ret_t ppe_drv_v4_get_conn_stats(struct ppe_drv_v4_flow_conn_stats *conn_
 	}
 
 	pcf = flow->pcf.v4;
+	if (unlikely(!pcf || !virt_addr_valid(pcf) || !pcf->conn)) {
+		spin_unlock_bh(&p->lock);
+		ppe_drv_stats_inc(&stats->v4_stats_conn_not_found);
+		return PPE_DRV_RET_FAILURE_NO_MATCHING_CONN;
+	}
 
 	/*
          * Get connection.
@@ -2929,6 +2964,9 @@ ppe_drv_ret_t ppe_drv_v4_flush(struct ppe_drv_v4_conn *cn)
 		ppe_drv_warn("%p: deletion of flow failed: %p", p, pcf);
 		return PPE_DRV_RET_FAILURE_FLUSH_FAIL;
 	}
+	if (pcf) {
+		hlist_del_init(&pcf->hnode);
+	}
 
 #if defined(NSS_PPE_DRV_HW_GRO)
 	if (ppe_drv_v4_conn_flow_flags_check(pcr, PPE_DRV_V4_CONN_FLAG_FLOW_HW_GRO)) {
@@ -3009,6 +3047,11 @@ ppe_drv_ret_t ppe_drv_v4_rfs_destroy(struct ppe_drv_v4_rule_destroy *destroy)
 	}
 
 	pcf = flow->pcf.v4;
+	if (unlikely(!pcf || !virt_addr_valid(pcf) || pcf->pf != flow)) {
+		spin_unlock_bh(&p->lock);
+		ppe_drv_stats_inc(&comm_stats->v4_destroy_rfs_fail);
+		return PPE_DRV_RET_FAILURE_DESTROY_FAIL;
+	}
 	cn = ppe_drv_v4_conn_flow_conn_get(pcf);
 
 	if (!ppe_drv_v4_flow_del(pcf)) {
@@ -3076,6 +3119,39 @@ ppe_drv_ret_t ppe_drv_v4_assist_rule_destroy(struct ppe_drv_v4_rule_destroy *des
 	}
 
 	pcf = flow->pcf.v4;
+
+	/*
+	 * sbe: the flow we found by tuple must be the very flow this connection-flow
+	 * was installed with. When they disagree the entry is holding a connection
+	 * that has already been freed, which is how the field fault came about
+	 * (pcf->pf read back as 0x000300148001002c, one occurrence in ~1e6 rule
+	 * destroys). Report the whole entry so the next occurrence is evidence
+	 * rather than an Oops, and leave it alone.
+	 */
+	if (unlikely(!pcf || !virt_addr_valid(pcf))) {
+		ppe_drv_stats_inc(&comm_stats->v4_assist_rule_destroy_fail_stale_flow);
+		if (net_ratelimit()) {
+			ppe_drv_warn("%p: stale flow entry idx %u type %u entry_type %u flags 0x%x "
+					"carries no valid connection-flow (%p), skipping",
+					p, flow->index, flow->type, flow->entry_type, flow->flags, pcf);
+		}
+		spin_unlock_bh(&p->lock);
+		return PPE_DRV_RET_FAILURE_DESTROY_FAIL;
+	}
+
+	if (unlikely(pcf->pf != flow)) {
+		ppe_drv_stats_inc(&comm_stats->v4_assist_rule_destroy_fail_stale_flow);
+		if (net_ratelimit()) {
+			ppe_drv_warn("%p: stale flow entry idx %u type %u entry_type %u flags 0x%x "
+					"points at connection-flow %p which belongs to flow %p "
+					"(conn %p), skipping",
+					p, flow->index, flow->type, flow->entry_type, flow->flags,
+					pcf, pcf->pf, pcf->conn);
+		}
+		spin_unlock_bh(&p->lock);
+		return PPE_DRV_RET_FAILURE_DESTROY_FAIL;
+	}
+
 	if (unlikely(!ppe_drv_v4_conn_flow_flags_check(pcf, PPE_DRV_V4_CONN_FLAG_FLOW_RFS_PPE_ASSIST))) {
 		spin_unlock_bh(&p->lock);
 		ppe_drv_stats_inc(&comm_stats->v4_assist_rule_destroy_fail_not_rfs_rule);
@@ -3151,6 +3227,11 @@ ppe_drv_ret_t ppe_drv_v4_policer_flow_destroy(struct ppe_drv_v4_rule_destroy *de
 	}
 
 	pcf = flow->pcf.v4;
+	if (unlikely(!pcf || !virt_addr_valid(pcf) || pcf->pf != flow || !pcf->conn)) {
+		spin_unlock_bh(&p->lock);
+		ppe_drv_stats_inc(&comm_stats->v4_destroy_policer_fail);
+		return PPE_DRV_RET_FAILURE_DESTROY_FAIL;
+	}
 	cn = ppe_drv_v4_conn_flow_conn_get(pcf);
 	pcr = (pcf == &cn->pcf) ? &cn->pcr : &cn->pcf;
 
@@ -3164,6 +3245,7 @@ ppe_drv_ret_t ppe_drv_v4_policer_flow_destroy(struct ppe_drv_v4_rule_destroy *de
 			ppe_drv_warn("%p: deletion of flow failed: %p", p, pcf);
 			return PPE_DRV_RET_FAILURE_DESTROY_FAIL;
 		}
+		hlist_del_init(&pcf->hnode);
 	}
 
 	/*
@@ -3293,7 +3375,17 @@ struct ppe_drv_flow *ppe_drv_v4_flow_hash_tuple_find(struct ppe_drv_v4_5tuple *t
 		 * return the cn when flow_rule_id and 5tuple matched with flow
 		 * direction.
 		 */
-		if (pcf->pf && pcf->match_src_ip == tuple->flow_ip
+		/*
+		 * sbe: an entry whose PPE_VALID bit is clear has already been deleted from
+		 * the flow table -- handing it out lets the caller walk its stale pcf
+		 * back pointer into a freed connection, which is the crash seen in the
+		 * field (ppe_drv_v4.c:2222). The assert that was meant to catch this is
+		 * compiled out at PPE_DRV_DEBUG_LEVEL=3, so check it for real.
+		 */
+		if (ppe_drv_flow_ptr_valid(ppe_drv_gbl, pcf->pf)
+				&& (pcf->pf->flags & PPE_DRV_FLOW_VALID)
+				&& pcf->pf->pcf.v4 == pcf
+				&& pcf->match_src_ip == tuple->flow_ip
 				&& pcf->match_dest_ip == tuple->return_ip
 				&& pcf->match_src_ident == tuple->flow_ident
 				&& pcf->match_dest_ident == tuple->return_ident
@@ -3322,7 +3414,17 @@ struct ppe_drv_flow *ppe_drv_v4_flow_hash_tuple_find_by_dev(struct ppe_drv_v4_5t
 		 * return the flow when incoming device and 5tuple matched with flow
 		 * direction.
 		 */
-		if (pcf->pf && pcf->match_src_ip == tuple->flow_ip
+		/*
+		 * sbe: an entry whose PPE_VALID bit is clear has already been deleted from
+		 * the flow table -- handing it out lets the caller walk its stale pcf
+		 * back pointer into a freed connection, which is the crash seen in the
+		 * field (ppe_drv_v4.c:2222). The assert that was meant to catch this is
+		 * compiled out at PPE_DRV_DEBUG_LEVEL=3, so check it for real.
+		 */
+		if (ppe_drv_flow_ptr_valid(ppe_drv_gbl, pcf->pf)
+				&& (pcf->pf->flags & PPE_DRV_FLOW_VALID)
+				&& pcf->pf->pcf.v4 == pcf
+				&& pcf->match_src_ip == tuple->flow_ip
 				&& pcf->match_dest_ip == tuple->return_ip
 				&& pcf->match_src_ident == tuple->flow_ident
 				&& pcf->match_dest_ident == tuple->return_ident
@@ -3440,6 +3542,7 @@ ppe_drv_ret_t ppe_drv_v4_destroy(struct ppe_drv_v4_rule_destroy *destroy)
 		ppe_drv_warn("%p: deletion of flow failed: %p", p, pcf);
 		return PPE_DRV_RET_FAILURE_DESTROY_FAIL;
 	}
+	hlist_del_init(&pcf->hnode);
 
 #if defined(NSS_PPE_DRV_HW_GRO)
 	if (ppe_drv_v4_conn_flow_flags_check(pcr, PPE_DRV_V4_CONN_FLAG_FLOW_HW_GRO)) {

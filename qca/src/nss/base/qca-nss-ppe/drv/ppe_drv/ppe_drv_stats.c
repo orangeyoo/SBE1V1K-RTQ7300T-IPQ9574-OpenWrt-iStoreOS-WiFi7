@@ -318,6 +318,10 @@ static const char * const ppe_drv_comm_stats_flow_conn_str[] = {
 	"v4_create_reconfig",			/* No of v4 tunnel decap reconfiguration due to IP address change */
 	"v6_create_reconfig",			/* No of v6 tunnel decap reconfiguration due to IP address change */
 	"v6_to_v4_detach_fail",			/* No of v6 to v4 detach failed */
+	"v4_assist_rule_destroy_fail_stale_flow",	/* No of v4 assist destroy skipped due to stale/mismatched flow */
+	"v6_assist_rule_destroy_fail_stale_flow",	/* No of v6 assist destroy skipped due to stale/mismatched flow */
+	"v4_flow_del_fail_invalid_ptr",		/* No of v4 flow_del refused due to invalid/mismatched ptr */
+	"v6_flow_del_fail_invalid_ptr",		/* No of v6 flow_del refused due to invalid/mismatched ptr */
 };
 
 /*
@@ -490,6 +494,10 @@ static const char * const ppe_drv_comm_stats_tun_conn_str[] = {
 	"v4_tun_create_reconfig",		/* No of v4 tunnel decap reconfiguration due to IP address change */
 	"v6_tun_create_reconfig",		/* No of v6 tunnel decap reconfiguration due to IP address change */
 	"v6_to_v4_detach_fail",			/* No of v6 to v4 detach failed */
+	"v4_tun_assist_rule_destroy_fail_stale_flow",	/* No of v4 assist destroy skipped due to stale/mismatched flow */
+	"v6_tun_assist_rule_destroy_fail_stale_flow",	/* No of v6 assist destroy skipped due to stale/mismatched flow */
+	"v4_tun_flow_del_fail_invalid_ptr",		/* No of v4 flow_del refused due to invalid/mismatched ptr */
+	"v6_tun_flow_del_fail_invalid_ptr",		/* No of v6 flow_del refused due to invalid/mismatched ptr */
 };
 
 /*
@@ -717,6 +725,11 @@ static int ppe_drv_conn_stats_show(struct seq_file *m, void __attribute__((unuse
 	spin_unlock_bh(&p->lock);
 
 	comm_stats = (struct ppe_drv_comm_stats *)stats;
+
+	BUILD_BUG_ON(ARRAY_SIZE(ppe_drv_comm_stats_flow_conn_str) !=
+		     sizeof(struct ppe_drv_comm_stats) / sizeof(uint64_t));
+	BUILD_BUG_ON(ARRAY_SIZE(ppe_drv_comm_stats_tun_conn_str) !=
+		     sizeof(struct ppe_drv_comm_stats) / sizeof(uint64_t));
 
 	seq_puts(m, "\nPPE flow stats:\n\n");
 	stats_shadow = (uint64_t *)&comm_stats[PPE_DRV_CONN_TYPE_FLOW];

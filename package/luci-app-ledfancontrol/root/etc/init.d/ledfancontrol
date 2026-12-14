@@ -1,0 +1,115 @@
+#!/bin/sh /etc/rc.common
+#
+# Copyright (C) 2026 Arthur97172 <arthur97172@outlook.com>
+# SPDX-License-Identifier: GPL-3.0-only
+#
+# Service wrapper for the generic sysfs backend of luci-app-ledfancontrol.
+#
+# The actual work is in /usr/libexec/ledfancontrol-daemon; this file only tells
+# procd to keep it running, and registers the reload trigger that makes a
+# commit of the configuration restart it - which is how the LuCI page's
+# Save & Apply reaches the daemon. It also lets the daemon survive a crash.
+
+# Orangeyoo SBE1V1K change - upstream starts at 21.
+#
+# The daemon snapshots every LED as it finds it on its first start of a boot,
+# and auto mode restores that snapshot on every later start. On this board
+# diag.sh keeps the blue status LED blinking (timer trigger) from preinit until
+# the `done` boot script (START=95) switches it to steady blue, with `led`
+# (START=96) after it. Started at 21 the daemon records the preinit blink, and
+# the first Save & Apply on the page restarts it in auto mode and puts the LED
+# back into that state for the rest of the boot (reproduced on hardware: it
+# came back dark). Started after 96, the snapshot is the final state. Until
+# then the kernel's own thermal governor drives the fan, as it did before this
+# package existed.
+START=97
+STOP=89
+USE_PROCD=1
+
+DAEMON=/usr/libexec/ledfancontrol-daemon
+
+# Orangeyoo SBE1V1K change: what procd runs. Waits, bounded, until a radio
+# temperature can be read, then becomes the daemon.
+#
+# The daemon reads its sensor list once, at its start, and drops every channel
+# that does not answer within two seconds. The ath12k radios publish their
+# sensor (hwmon "ath12k_hwmon") about 50 s into the boot on this board, while
+# the S95-S99 scripts ran at 24-35 s; and for a moment after the device
+# appears a read of it fails or blocks. A daemon started then ran all day
+# without the radio temperatures, the hottest sensors on the board (measured
+# on a node: device at 49.96 s, read failing; first good read at 51.98 s).
+#
+# So the wait is for the condition the daemon needs - one read of a radio
+# sensor that returns a number within two seconds - not just for the device.
+# A read that fails is cheap (the driver answers -ENETDOWN without talking to
+# the firmware); a read that times out is not (it holds the wiphy lock for up
+# to 5 s), so three of those end the wait. It runs inside the service, so no
+# other init script is delayed, and the daemon starts after two minutes at the
+# latest whatever the radios do.
+START_DAEMON='
+	n=0
+	slow=0
+	while [ "$n" -lt 60 ] && [ "$slow" -lt 3 ]; do
+		d=""
+		for h in /sys/class/hwmon/hwmon*; do
+			[ "$(cat "$h/name" 2>/dev/null)" = "ath12k_hwmon" ] && { d="$h"; break; }
+		done
+		if [ -n "$d" ]; then
+			v=$(timeout 2 cat "$d/temp1_input" 2>/dev/null)
+			rc=$?
+			case "$v" in
+				""|*[!0-9]*) ;;
+				*) break ;;
+			esac
+			[ "$rc" = 124 ] && slow=$(( slow + 1 ))
+		fi
+		sleep 2
+		n=$(( n + 1 ))
+	done
+	exec /usr/libexec/ledfancontrol-daemon
+'
+
+start_service() {
+	# Two backends must not drive the same PWM channel. When the vendor daemon
+	# is installed it owns the fan and the RGB LED, so this one stays down.
+	#
+	# This is the same rule the rpcd plugin applies when it decides which
+	# backend is `active`: factory-pwm wins whenever it is present. The two are
+	# deliberately kept identical - if the plugin ever reports a different
+	# winner than this test, the page and the hardware disagree about who is in
+	# charge, which is exactly the failure this guard exists to prevent.
+	[ -x /usr/bin/factory-pwm ] && return 0
+
+	[ -x "$DAEMON" ] || return 0
+
+	procd_open_instance
+	procd_set_param command /bin/sh -c "$START_DAEMON"
+	procd_set_param respawn
+	procd_set_param stdout 0
+	procd_set_param stderr 0
+	procd_close_instance
+}
+
+reload_service() {
+	# The daemon reads its configuration once, into shell variables, and then
+	# loops; there is nothing it can re-read in place. A reload is therefore a
+	# restart, and saying so explicitly matters: without this function rc.common
+	# falls back to signalling a config-change event, which a procd instance
+	# only acts on if it was declared with `procd_set_param file`. This one is
+	# not, so the event would go nowhere and the page would report success while
+	# the daemon kept running the old settings.
+	restart
+}
+
+service_triggers() {
+	# Lets a plain `uci commit ledfancontrol` reload the daemon without going
+	# through the page, the same way the vendor's script triggers on
+	# factory_pwm.
+	procd_add_reload_trigger "ledfancontrol"
+}
+
+stop_service() {
+	# The status file describes a running daemon; leaving it behind would make
+	# the page show the last reading for ever.
+	rm -f /tmp/ledfancontrol-status.json
+}

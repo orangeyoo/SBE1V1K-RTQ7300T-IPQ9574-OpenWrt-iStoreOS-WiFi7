@@ -1,5 +1,4 @@
 #!/bin/sh
-# Copyright (c) 2026 Orangeyoo <Orangeyoo@50848>
 # Feeds must sit exactly on the commits in release/pins/feeds.lock, with only
 # the release/patches/feeds/<name> changes applied on top.
 set -eu

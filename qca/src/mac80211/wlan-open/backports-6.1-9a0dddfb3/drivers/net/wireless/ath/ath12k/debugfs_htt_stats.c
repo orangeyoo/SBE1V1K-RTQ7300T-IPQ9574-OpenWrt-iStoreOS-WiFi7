@@ -16175,6 +16175,9 @@ static ssize_t ath12k_read_htt_stats(struct file *file,
 	char *buf;
 	u32 length;
 
+	if (!stats_req)
+		return 0;
+
 	buf = stats_req->buf;
 	length = min_t(u32, stats_req->buf_len, ATH12K_HTT_STATS_BUF_SIZE);
 	return simple_read_from_buffer(user_buf, count, ppos, buf, length);

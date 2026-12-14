@@ -2492,7 +2492,12 @@ static ssize_t ath12k_read_tpc_stats(struct file *file,
 				     size_t count, loff_t *ppos)
 {
 	const char *buf = file->private_data;
-	size_t len = strlen(buf);
+	size_t len;
+
+	if (!buf)
+		return 0;
+
+	len = strlen(buf);
 
 	return simple_read_from_buffer(user_buf, count, ppos, buf, len);
 }
@@ -3402,10 +3407,15 @@ static ssize_t ath12k_dump_fst_flow_stats(struct file *file,
 {
 	struct ath12k_base *ab = file->private_data;
 	struct ath12k_dp *dp = ath12k_ab_to_dp(ab);
-	struct dp_rx_fst *fst = dp->dp_hw_grp->fst;
+	struct dp_rx_fst *fst;
 	char *buf;
 	const int size = 1024;
 	int len = 0, retval;
+
+	if (!dp || !dp->dp_hw_grp || !dp->dp_hw_grp->fst)
+		return -EINVAL;
+
+	fst = dp->dp_hw_grp->fst;
 
 	buf = kzalloc(size, GFP_KERNEL);
 	if (!buf)
@@ -4087,6 +4097,9 @@ static ssize_t ath12k_read_vdev_tid_stats(struct file *file,
 	int cpu;
 	u8 tid, reason;
 
+	if (!ahvif || !ahvif->tstats)
+		return -EINVAL;
+
 	buf = vmalloc(size);
 	if (!buf)
 		return -ENOMEM;
@@ -4503,7 +4516,12 @@ static ssize_t ath12k_read_vdev_stats(struct file *file,
 				      size_t count, loff_t *ppos)
 {
 	const char *buf = file->private_data;
-	size_t len = strlen(buf);
+	size_t len;
+
+	if (!buf)
+		return 0;
+
+	len = strlen(buf);
 
 	return simple_read_from_buffer(user_buf, count, ppos, buf, len);
 }
@@ -4573,7 +4591,12 @@ static ssize_t ath12k_read_vdev_extd_stats(struct file *file,
 					   size_t count, loff_t *ppos)
 {
 	const char *buf = file->private_data;
-	size_t len = strlen(buf);
+	size_t len;
+
+	if (!buf)
+		return 0;
+
+	len = strlen(buf);
 
 	return simple_read_from_buffer(user_buf, count, ppos, buf, len);
 }
@@ -4652,7 +4675,12 @@ static ssize_t ath12k_read_bcn_stats(struct file *file,
 				     size_t count, loff_t *ppos)
 {
 	const char *buf = file->private_data;
-	size_t len = strlen(buf);
+	size_t len;
+
+	if (!buf)
+		return 0;
+
+	len = strlen(buf);
 
 	return simple_read_from_buffer(user_buf, count, ppos, buf, len);
 }
@@ -4719,7 +4747,12 @@ static ssize_t ath12k_read_pdev_stats(struct file *file,
 				      size_t count, loff_t *ppos)
 {
 	const char *buf = file->private_data;
-	size_t len = strlen(buf);
+	size_t len;
+
+	if (!buf)
+		return 0;
+
+	len = strlen(buf);
 
 	return simple_read_from_buffer(user_buf, count, ppos, buf, len);
 }
@@ -5102,8 +5135,8 @@ void ath12k_debugfs_fw_stats_register(struct ath12k *ar)
 			    ar, &fops_bcn_stats);
 	debugfs_create_file("pdev_stats", 0600, fwstats_dir,
 			    ar, &fops_pdev_stats);
-	debugfs_create_file("en_vdev_stats_ol", 0600, fwstats_dir,
-			    ar, &fops_vdev_stats_offload);
+	ath12k_debugfs_create_file("en_vdev_stats_ol", 0600, fwstats_dir,
+				   ar->ab, ar, &fops_vdev_stats_offload);
 	debugfs_create_file("vdev_extd_stats", 0600, fwstats_dir,
 			    ar, &fops_vdev_extd_stats);
 
@@ -7563,6 +7596,9 @@ static ssize_t ath12k_debugfs_hal_dump_srng_stats_read(struct file *file,
 {
 	struct ath12k_srng_stats_priv *priv = file->private_data;
 
+	if (!priv || !priv->buf)
+		return 0;
+
 	return simple_read_from_buffer(user_buf, count, ppos, priv->buf, priv->len);
 }
 
@@ -7570,6 +7606,9 @@ static int ath12k_debugfs_hal_dump_srng_stats_release(struct inode *inode,
 						      struct file *file)
 {
 	struct ath12k_srng_stats_priv *priv = file->private_data;
+
+	if (!priv)
+		return 0;
 
 	vfree(priv->buf);
 	kfree(priv);
@@ -8185,10 +8224,16 @@ static ssize_t ath12k_dump_dp_mon_pdev_stats(struct file *file, char __user *use
 	struct ath12k_pdev_mon_dp_stats *mon_stats = NULL;
 	struct ath12k_pdev_mon_stats *rx_mon_stats = NULL;
 	struct ath12k_pdev *pdev;
-	struct ath12k_dp_mon *dp_mon = ab->dp->dp_mon;
-	u32 tot_used_frags = 0, tot_free_frags = dp_mon->num_frag_free;
+	struct ath12k_dp_mon *dp_mon;
+	u32 tot_used_frags = 0, tot_free_frags;
 	int len = 0, i, j, ret, size = 2048, ppdu_id;
 	u8 *buf;
+
+	if (!ab || !ab->dp || !ab->dp->dp_mon)
+		return -EINVAL;
+
+	dp_mon = ab->dp->dp_mon;
+	tot_free_frags = dp_mon->num_frag_free;
 
 	buf = kzalloc(size, GFP_KERNEL);
 	if (!buf)
@@ -8199,7 +8244,7 @@ static ssize_t ath12k_dump_dp_mon_pdev_stats(struct file *file, char __user *use
 	for (i = 0; i < ab->num_radios; i++) {
 		pdev = &ab->pdevs[i];
 		ar = pdev->ar;
-		if (!ar)
+		if (!ar || !ar->dp.dp_mon_pdev)
 			continue;
 
 		mon_stats = &ar->dp.dp_mon_pdev->mon_stats;

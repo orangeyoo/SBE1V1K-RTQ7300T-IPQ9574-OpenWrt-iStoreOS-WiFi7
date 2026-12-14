@@ -1,0 +1,14 @@
+{
+	"luci-app-ledfancontrol": {
+		"description": "Grant access to the LED and fan control configuration",
+		"read": {
+			"ubus": {
+				"ledfancontrol": [ "backends", "status", "capabilities" ]
+			},
+			"uci": [ "factory_pwm", "ledfancontrol" ]
+		},
+		"write": {
+			"uci": [ "factory_pwm", "ledfancontrol" ]
+		}
+	}
+}

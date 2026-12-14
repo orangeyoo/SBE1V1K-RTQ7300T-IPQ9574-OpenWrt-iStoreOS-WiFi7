@@ -1,5 +1,4 @@
 #!/bin/bash
-# Copyright (c) 2026 Orangeyoo <Orangeyoo@50848>
 # SBE1V1K release build: clean-tree gate -> pinned feeds -> seed config -> world
 # -> image verification -> release artifacts (kernel32 .bin).
 #

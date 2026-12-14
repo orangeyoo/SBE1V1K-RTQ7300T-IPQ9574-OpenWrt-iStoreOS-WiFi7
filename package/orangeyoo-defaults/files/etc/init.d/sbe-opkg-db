@@ -1,0 +1,113 @@
+#!/bin/sh /etc/rc.common
+# SBE1V1K: keep opkg's database true after an upgrade that kept the settings.
+#
+# "sysupgrade" without -n leaves the whole overlay upper layer in place, so a
+# /usr/lib/opkg/status that opkg wrote on an older image (after any install,
+# remove or upgrade) shadows the database of the new image. opkg then lists
+# the old packages with old versions, does not know the packages the image
+# added, and refuses the kernel modules of the offline feed: they depend on
+# kernel (=...) with the version string of the image, which the old database
+# does not have. Seen on a unit that had installed an iStore app once: its
+# database was five releases old.
+#
+# Every boot, build what the database should be and write it only if it
+# differs: the image's stanza for every package the image ships, and the
+# overlay's stanza for the packages opkg installed into the overlay (their
+# control files are there as files) or removed from the image (their control
+# files are whiteouts there). Nothing happens on a unit whose database opkg
+# never wrote, and nothing is written on later boots.
+#
+# The paths can be overridden through SBE_OPKG_* for tests off the unit.
+START=13
+
+UPPER_STATUS=${SBE_OPKG_UPPER_STATUS:-/overlay/upper/usr/lib/opkg/status}
+UPPER_INFO=${SBE_OPKG_UPPER_INFO:-/overlay/upper/usr/lib/opkg/info}
+ROM_STATUS=${SBE_OPKG_ROM_STATUS:-/rom/usr/lib/opkg/status}
+LIVE=${SBE_OPKG_LIVE:-/usr/lib/opkg/status}
+
+start() {
+	[ -f "$UPPER_STATUS" ] || return 0
+	[ -f "$ROM_STATUS" ] || return 0
+	cmp -s "$UPPER_STATUS" "$ROM_STATUS" && return 0
+
+	W=$(mktemp -d /tmp/sbe-opkg-db.XXXXXX) || return 0
+	for f in "$UPPER_INFO"/*.control; do
+		[ -e "$f" ] || continue
+		b=${f##*/}; b=${b%.control}
+		if [ -f "$f" ]; then printf '%s file\n' "$b"; else printf '%s whiteout\n' "$b"; fi
+	done > "$W/overlay"
+
+	# Inputs in order: the overlay's control files, the overlay's database,
+	# the image's database. Output: the image's database with the overlay's
+	# stanza wherever the overlay has a say on a package, then the packages
+	# the overlay installed itself.
+	awk -v listfile="$W/overlay" -v oldfile="$UPPER_STATUS" '
+		function flush_old() {
+			if (oname != "") {
+				ostanz[oname] = otext
+				oorder[++on] = oname
+				oname = ""
+			}
+		}
+		function flush_rom() {
+			if (rname == "")
+				return
+			if ((rname in ostanz) && (rname in overlay))
+				emit(ostanz[rname])
+			else
+				emit(rtext)
+			shown[rname] = 1
+			rname = ""
+		}
+		function emit(text) {
+			print text
+			print ""
+		}
+		FILENAME == listfile { overlay[$1] = $2; next }
+		FNR == 1 && FILENAME != prev { flush_old(); prev = FILENAME }
+		FILENAME == oldfile {
+			if ($0 == "") { flush_old(); next }
+			if ($0 ~ /^Package: /) { flush_old(); oname = substr($0, 10); otext = $0; next }
+			if (oname != "")
+				otext = otext "\n" $0
+			next
+		}
+		{
+			if ($0 == "") { flush_rom(); next }
+			if ($0 ~ /^Package: /) { flush_rom(); rname = substr($0, 10); rtext = $0; next }
+			if (rname != "")
+				rtext = rtext "\n" $0
+		}
+		END {
+			flush_rom()
+			for (i = 1; i <= on; i++) {
+				p = oorder[i]
+				if (!(p in shown) && overlay[p] == "file")
+					emit(ostanz[p])
+			}
+		}
+	' "$W/overlay" "$UPPER_STATUS" "$ROM_STATUS" > "$W/merged"
+
+	[ -s "$W/merged" ] || { rm -rf "$W"; return 1; }
+	cmp -s "$W/merged" "$LIVE" && { rm -rf "$W"; return 0; }
+
+	n=$(grep -c '^Package:' "$W/merged")
+	k=$(awk 'FILENAME == ARGV[1] { o[$1] = 1; next } /^Package: / { if (substr($0, 10) in o) k++ } END { print k + 0 }' "$W/overlay" "$W/merged")
+
+	# through the overlay mount, so its view of the path changes with the file
+	cp "$W/merged" "$LIVE.new" && mv "$LIVE.new" "$LIVE" || { rm -f "$LIVE.new"; rm -rf "$W"; return 1; }
+	rm -rf "$W"
+	[ -n "${SBE_OPKG_NOLOG:-}" ] && return 0
+
+	# The kernel log keeps the line. logd loses lines from the first ~45 s of the boot (measured
+	# on a node: markers 5 and 15 s after this script were gone, 30 and 45 s were kept), so the
+	# system log gets its copy once the unit has been up for 50 s, in the background.
+	msg="opkg database rebuilt from the image: $n packages, $k of them from the overlay"
+	echo "sbe-opkg-db: $msg" > /dev/kmsg 2>/dev/null
+	(
+		while [ "$(cut -d. -f1 /proc/uptime)" -lt 50 ]; do
+			sleep 2
+		done
+		logger -t sbe-opkg-db "$msg"
+	) >/dev/null 2>&1 &
+}

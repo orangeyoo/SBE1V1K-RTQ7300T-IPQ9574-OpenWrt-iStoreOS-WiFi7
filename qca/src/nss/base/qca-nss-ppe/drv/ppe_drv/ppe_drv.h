@@ -112,22 +112,29 @@ enum ppe_drv_static_dbg_level {
  * - Otherwise, use pr_debug to leverage dynamic debug controls.
  */
 #define ppe_drv_warn(s, ...) \
-    if (nss_debug_enable_get()) \
-        nss_warn(KMODNAME, PPE_DRV_DEFAULT_CAT, "%s[%d]:" s, __FUNCTION__, __LINE__, ##__VA_ARGS__); \
-    else \
-        pr_debug("%s[%d]:" s, __FUNCTION__, __LINE__, ##__VA_ARGS__)
+    do { \
+        if (unlikely(nss_debug_enable_get())) \
+            nss_warn(KMODNAME, PPE_DRV_DEFAULT_CAT, "%s[%d]:" s, __FUNCTION__, __LINE__, ##__VA_ARGS__); \
+        else \
+            pr_debug("%s[%d]:" s, __FUNCTION__, __LINE__, ##__VA_ARGS__); \
+    } while (0)
 
+#if (PPE_DRV_DEBUG_LEVEL < 4)
+#define ppe_drv_info(s, ...) no_printk("%s[%d]:" s, __FUNCTION__, __LINE__, ##__VA_ARGS__)
+#define ppe_drv_trace(s, ...) no_printk("%s[%d]:" s, __FUNCTION__, __LINE__, ##__VA_ARGS__)
+#else
 #define ppe_drv_info(s, ...) \
-    if (nss_debug_enable_get()) \
+    if (unlikely(nss_debug_enable_get())) \
         nss_info(KMODNAME, PPE_DRV_DEFAULT_CAT, "%s[%d]:" s, __FUNCTION__, __LINE__, ##__VA_ARGS__); \
     else \
         pr_debug("%s[%d]:" s, __FUNCTION__, __LINE__, ##__VA_ARGS__)
 
 #define ppe_drv_trace(s, ...) \
-    if (nss_debug_enable_get()) \
+    if (unlikely(nss_debug_enable_get())) \
         nss_trace(KMODNAME, PPE_DRV_DEFAULT_CAT, "%s[%d]:" s, __FUNCTION__, __LINE__, ##__VA_ARGS__); \
     else \
         pr_debug("%s[%d]:" s, __FUNCTION__, __LINE__, ##__VA_ARGS__)
+#endif
 #else
 
 /*
@@ -945,3 +952,29 @@ bool ppe_drv_is_pon_enable_internal(void);
 #ifdef PPE_DRV_DDRQ_ENABLE
 extern uint32_t ppe_drv_ddrq_en_bitmask[PPE_DRV_DDRQ_MAX_CNT_WORD];
 #endif
+
+/*
+ * ppe_drv_flow_ptr_valid()
+ *	Verify that pf points to an aligned slot inside p->flow[0 .. p->flow_num - 1].
+ */
+static inline bool ppe_drv_flow_ptr_valid(const struct ppe_drv *p, const struct ppe_drv_flow *pf)
+{
+	uintptr_t base, addr, size;
+
+	if (unlikely(!p || !p->flow || !pf)) {
+		return false;
+	}
+
+	base = (uintptr_t)p->flow;
+	addr = (uintptr_t)pf;
+	size = (uintptr_t)p->flow_num * sizeof(struct ppe_drv_flow);
+	if (unlikely(addr < base || addr >= base + size)) {
+		return false;
+	}
+
+	if (unlikely(((addr - base) % sizeof(struct ppe_drv_flow)) != 0)) {
+		return false;
+	}
+
+	return true;
+}

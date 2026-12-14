@@ -179,11 +179,11 @@ wifi_recover() {
 }
 
 wifi_reload_legacy() {
-	pre_wifi_reload_legacy
+	type pre_wifi_reload_legacy >/dev/null 2>&1 && pre_wifi_reload_legacy
 	_wifi_updown "disable" "$1" "$2" "$3" "$4"
 	scan_wifi
 	_wifi_updown "enable" "$1" "$2" "$3" "$4"
-	post_wifi_reload_legacy
+	type post_wifi_reload_legacy >/dev/null 2>&1 && post_wifi_reload_legacy
 }
 
 wifi_reload() {

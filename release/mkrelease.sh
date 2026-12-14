@@ -10,7 +10,9 @@ V=$1
 IMG=bin/targets/ipq95xx/generic
 OUT=bin/release/$V
 rm -rf "$OUT"; mkdir -p "$OUT/manifest"
-pfx="$IMG/istoreos-sbe1v1k-orangeyoo-$V-"
+# build.sh puts the short hash of HEAD in the image names. Naming it here keeps a
+# superseded image set of the same version (a moved tag) out of the globs below.
+pfx="$IMG/istoreos-sbe1v1k-orangeyoo-$V-$(git rev-parse --short=9 HEAD)-"
 SU=$(ls "$pfx"*-orangeyoo_sbe1v1k-squashfs-sysupgrade.bin)
 FIT=$(ls "$pfx"*-orangeyoo_sbe1v1k-fit-uImage.itb)
 MAN=$(ls "$pfx"*-orangeyoo_sbe1v1k.manifest 2>/dev/null || ls "$pfx"*.manifest)
@@ -70,6 +72,10 @@ chk "C13 2.4G IoT-compatible defaults" 'grep -q "radio0_band0.htmode=.HE20" "$R/
 chk "C14 WAN TSO re-applied after WAN ifup" '[ -x "$R/etc/hotplug.d/iface/31-sbe-wan-tso" ] && grep -q "ethtool -K eth1 tso off gso off sg off" "$R/etc/hotplug.d/iface/31-sbe-wan-tso"'
 chk "C15 haproxy sample service disabled on first boot" '[ -x "$R/etc/uci-defaults/97-sbe-sample-services" ] && grep -q "rm -f /etc/rc.d/S??haproxy" "$R/etc/uci-defaults/97-sbe-sample-services"'
 chk "C16 ECM SFE stats sync waits without counting as load" 'grep -q -a "schedule_timeout_idle" "$R/lib/modules/6.6.116/ecm.ko"'
+chk "C17 LED & fan control: daemon, page, zh-cn catalog, starts after diag done, SBE defaults" '[ -x "$R/usr/libexec/ledfancontrol-daemon" ] && [ -x "$R/usr/libexec/rpcd/ledfancontrol" ] && [ -f "$R/www/luci-static/resources/view/ledfancontrol.js" ] && [ -f "$R/usr/lib/lua/luci/i18n/ledfancontrol.zh-cn.lmo" ] && [ -f "$R/usr/share/luci/menu.d/luci-app-ledfancontrol.json" ] && [ -f "$R/usr/share/rpcd/acl.d/luci-app-ledfancontrol.json" ] && grep -q "^START=97$" "$R/etc/init.d/ledfancontrol" && grep -q "ath12k_hwmon" "$R/etc/init.d/ledfancontrol" && [ -L "$R/etc/rc.d/S97ledfancontrol" ] && grep -q "option min_pwm .20.$" "$R/etc/config/ledfancontrol" && grep -q "option min_temp .65.$" "$R/etc/config/ledfancontrol" && grep -q "option device .rgb:status.$" "$R/etc/config/ledfancontrol"'
+chk "C18 hostapd deduplicates MSCS flows the driver reports again (full table logged once)" 'grep -q -a "flow table full for " "$R/usr/sbin/hostapd"'
+chk "C19 opkg database rebuilt after an upgrade that kept the settings (sbe-opkg-db at boot)" '[ -x "$R/etc/init.d/sbe-opkg-db" ] && grep -q "^START=13$" "$R/etc/init.d/sbe-opkg-db" && [ -L "$R/etc/rc.d/S13sbe-opkg-db" ]'
+chk "C20 Wiro U-Boot guard and WIRO-SBE1V1K 512B header support in sysupgrade" '[ -x "$R/etc/init.d/sbe-uboot-guard" ] && [ -L "$R/etc/rc.d/S98sbe-uboot-guard" ] && grep -q "WIRO-SBE1V1K" "$R/lib/upgrade/platform.sh" && grep -q "Wiro-Orangeyoo-webfix" "$R/lib/upgrade/platform.sh"'
 chk "C5 ath12k + QCN9224 firmware"     '[ -f "$R/lib/firmware/ath12k/QCN92XX/hw1.0/amss.bin" ] && [ -f "$R/lib/firmware/ath12k/QCN92XX/hw1.0/board-2.bin" ]'
 grep '^Package: ' "$R/usr/lib/opkg/status" | sed 's/^Package: //' | LC_ALL=C sort > "$OUT/manifest/packages.txt"
 
@@ -77,6 +83,20 @@ grep '^Package: ' "$R/usr/lib/opkg/status" | sed 's/^Package: //' | LC_ALL=C sor
 fails=$(grep -c '^FAIL' "$OUT/verify.txt" || true)
 
 cp "$SU" "$OUT/$B-sysupgrade.bin"
+python3 - "$SU" "$OUT/$B-wiro.bin" <<'PYWIRO'
+import os, struct, sys
+src, dst = sys.argv[1], sys.argv[2]
+plen = os.path.getsize(src)
+hdr = b"WIRO-SBE1V1K" + struct.pack("<IIQ", 2, 512, plen)
+hdr = hdr.ljust(512, b"\x00")
+with open(dst, "wb") as out, open(src, "rb") as inp:
+    out.write(hdr)
+    while True:
+        chunk = inp.read(1024 * 1024)
+        if not chunk:
+            break
+        out.write(chunk)
+PYWIRO
 cp "$FIT" "$OUT/$B-fit-uImage.itb"
 dd if="$SU" of="$OUT/$B-root.squashfs" bs=$MiB skip=32 status=none
 truncate -s "$(python3 -c "import struct,sys;print(struct.unpack_from('<Q',open(sys.argv[1],'rb').read(48),40)[0])" "$OUT/$B-root.squashfs")" "$OUT/$B-root.squashfs"

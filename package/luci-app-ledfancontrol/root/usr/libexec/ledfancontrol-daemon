@@ -1,0 +1,1134 @@
+#!/bin/sh
+#
+# Copyright (C) 2026 Arthur97172 <arthur97172@outlook.com>
+# SPDX-License-Identifier: GPL-3.0-only
+#
+# Generic sysfs backend for luci-app-ledfancontrol.
+#
+# This is the second backend, next to the vendor's closed-source factory-pwm.
+# Where factory-pwm writes the RGB LED's raw PWM channels and carries its own
+# multi-sensor thermal table, this one drives the interfaces the kernel already
+# publishes:
+#
+#   LED      /sys/class/leds/<name>/  - trigger, brightness, delay_on/off and,
+#                                      on multicolour LEDs, multi_intensity
+#   fan      /sys/class/hwmon/<n>/    - pwm1 and pwm1_enable, matched by the
+#                                      hwmon device's *name*, never by its
+#                                      index (see below)
+#   thermal  /sys/class/thermal/thermal_zone*/temp and hwmon temp*_input
+#
+# It is deliberately generic: nothing here is specific to the board this package
+# was extracted from, and on that board in particular most of it does nothing at
+# all, because its RGB LED is not a kernel LED and its fan has no thermal
+# cooling map. See README.md.
+#
+# Two things are worth knowing before reading the code.
+#
+# First, hwmon devices are matched by name. /sys/class/hwmon/hwmonN is numbered
+# in probe order, so the same fan is hwmon0 on one boot and hwmon2 on the next,
+# and a driver that fails to probe shifts every later index by one. The vendor's
+# own /etc/init.d/bootcount on the reference board hardcodes
+# /sys/devices/platform/soc/78ba000.i2c/i2c-0/0-002f/hwmon/hwmon0/pwm1 - a path
+# that does not exist on that board at all. Matching on the name the driver
+# reports is the only stable way.
+#
+# Second, the fan's automatic mode is driven from here, not by the kernel, even
+# on a board whose thermal zone binds this fan as a cooling device. The curve
+# and its minimum are what the page configures, so they have to be what runs;
+# handing the fan to the thermal governor would silently make those settings do
+# nothing. The governor is not switched off either - it keeps reacting when a
+# trip point is crossed - so the daemon reads pwm1 back every cycle and writes
+# its own value again if the governor moved it. A board that really wants the
+# kernel in charge can say so with `option kernel_governor '1'` in
+# /etc/config/ledfancontrol (see README.md).
+
+. /lib/functions.sh
+
+CONF=ledfancontrol
+STATUS=/tmp/ledfancontrol-status.json
+
+LED_ROOT=/sys/class/leds
+HWMON_ROOT=/sys/class/hwmon
+THERMAL_ROOT=/sys/class/thermal
+
+# Seconds between thermal samples. The fan curve does not need to be fast, and
+# every sample is a handful of file reads.
+INTERVAL=2
+
+# Rewrite pwm1 only when the target moves by at least this many percent, so that
+# a sensor sitting on a step boundary does not make the fan whine.
+HYSTERESIS=3
+
+# ---------------------------------------------------------------------------
+# configuration
+# ---------------------------------------------------------------------------
+
+config_load "$CONF"
+
+config_get led_device   led device     ''
+
+# The LED settings are stored per LED: the option holding one of them is the
+# LED's name followed by the plain option name, so that choosing a different
+# entry in the page's LED list shows that LED's own mode, effect, colour and
+# brightness instead of one set shared by all of them.
+#
+# libuci accepts only [A-Za-z0-9_] in an option name, and every LED name the
+# kernel publishes on the reference board has a colon or a hyphen in it
+# (blue:status, green:lan-3, mt76-phy0), so the name is transliterated first.
+# This has to be the same rule the page applies - see san() in
+# view/ledfancontrol.js - or the daemon would read options the page never wrote.
+#
+# printf is used without a trailing newline on purpose: tr -c complements its
+# set, so a newline would come back as a trailing underscore.
+if [ -n "$led_device" ]; then
+	led_prefix="$(printf '%s' "$led_device" | tr -c 'A-Za-z0-9_' '_')_"
+else
+	led_prefix=''
+fi
+
+# The plain, unprefixed names are still read, as the fallback: a configuration
+# written before the settings became per-LED keeps working, and an LED the user
+# has not given settings of its own inherits the global ones. The page reads the
+# same chain, so what it shows is what is applied.
+config_get led_mode_def     led mode       'auto'
+config_get led_effect_def   led effect     'on'
+config_get led_color_def    led color      'blue'
+config_get led_bright_def   led brightness '100'
+
+config_get led_mode     led "${led_prefix}mode"       "$led_mode_def"
+config_get led_effect   led "${led_prefix}effect"     "$led_effect_def"
+config_get led_color    led "${led_prefix}color"      "$led_color_def"
+config_get led_bright   led "${led_prefix}brightness" "$led_bright_def"
+
+config_get fan_mode     fan mode       'auto'
+config_get fan_hwmon    fan hwmon      'pwmfan'
+config_get fan_min_pwm  fan min_pwm    '30'
+config_get fan_man_pwm  fan manual_pwm '60'
+config_get fan_min_temp fan min_temp   '50'
+config_get fan_max_temp fan max_temp   '90'
+config_get fan_overtemp fan overtemp   '100'
+config_get fan_kernel_governor fan kernel_governor '0'
+
+# ---------------------------------------------------------------------------
+# LED
+# ---------------------------------------------------------------------------
+
+# Write multi_intensity for the named colour. The channel order is whatever the
+# LED reports in multi_index - it is "blue green red" on some parts - so the
+# intensities are assembled in that order rather than assumed to be RGB.
+led_write_colour() {
+	local dir="$1" colour="$2" pct="$3"
+	local r g b idx comp val maxb out
+
+	case "$colour" in
+		red)    r=255; g=0;   b=0   ;;
+		green)  r=0;   g=255; b=0   ;;
+		blue)   r=0;   g=0;   b=255 ;;
+		yellow) r=255; g=255; b=0   ;;
+		purple) r=255; g=0;   b=255 ;;
+		white)  r=255; g=255; b=255 ;;
+		*) return 1 ;;
+	esac
+
+	idx="$(cat "$dir/multi_index" 2>/dev/null)"
+	[ -n "$idx" ] || return 1
+
+	maxb="$(cat "$dir/max_brightness" 2>/dev/null)"
+	case "$maxb" in ''|*[!0-9]*) maxb=255 ;; esac
+	[ "$maxb" -gt 0 ] || maxb=255
+
+	out=''
+	for comp in $idx; do
+		case "$comp" in
+			red)   val=$r ;;
+			green) val=$g ;;
+			blue)  val=$b ;;
+			*)     val=0 ;;
+		esac
+		out="$out $(( val * pct * maxb / 100 / 255 ))"
+	done
+
+	printf '%s\n' "${out# }" > "$dir/multi_intensity" 2>/dev/null
+}
+
+# The percentage the status document reports, derived from the value actually
+# written to `brightness` rather than from the configured one.
+#
+# On a LED whose max_brightness is 1 - which is eight of the nine on the reference
+# board - every configured value from 10% to 100% lands on the same brightness, so
+# echoing the setting back reports a number that means nothing: the page would
+# claim "brightness 40%" for an indicator sitting at full. Reporting what was
+# written is the rule the fan already follows, and it is also what makes a value
+# the LED's own scale rounded off visible instead of silent.
+led_pct() {
+	local level="$1" maxb="$2"
+
+	[ "$maxb" -gt 0 ] || maxb=1
+
+	printf '%s\n' "$(( (level * 100 + maxb / 2) / maxb ))"
+}
+
+# ---------------------------------------------------------------------------
+# the state auto mode restores
+# ---------------------------------------------------------------------------
+
+# Auto mode means "the kernel's own state", and the only state this daemon can
+# honestly restore is the one the kernel had when the daemon first ran after a
+# boot. So that state is captured before the first apply, once per boot.
+#
+# The old implementation guessed instead: it picked the first trigger listed
+# that was neither `none` nor the current one, and set brightness to maximum.
+# On a board whose LEDs have no default trigger - deliberately resting, like
+# the SBC this was written against - that meant auto *introduced* blinking,
+# and because the current trigger was excluded from the choice, every restart
+# (and every Save & Apply restarts the daemon) flipped it between timer and
+# heartbeat. Neither is the kernel's default.
+#
+# /tmp is the right place: the values describe this boot. After a reboot the
+# kernel applies the device tree's default-state again, and the cache must be
+# taken anew rather than carried across.
+#
+# Each LED gets a directory of its own below leds/, holding one file per
+# attribute - see capture_defaults(). The fan's snapshot is the plain file
+# beside that directory, so an LED named "fan" cannot collide with it.
+DEFAULTS_DIR=/tmp/.ledfancontrol-defaults
+
+# The bracketed entry in a trigger list, or empty.
+current_trigger() {
+	sed -n 's/.*\[\([^]]*\)\].*/\1/p' "$1" 2>/dev/null
+}
+
+# The snapshot directory of one LED, named the way UCI spells the LED.
+led_default_dir() {
+	printf '%s\n' "$DEFAULTS_DIR/leds/$(printf '%s' "$1" | tr -c 'A-Za-z0-9_' '_')"
+}
+
+# Record the state of every LED the daemon could drive, once per boot.
+#
+# Everything the kernel publishes as a writable attribute of the LED is
+# recorded, not only the values this daemon writes itself. A trigger's own
+# attributes are state too - netdev's device_name and link, the timer's delays
+# - and they exist only while that trigger is active, so restoring the trigger
+# name alone would bring back a LED that is lit but no longer watching its
+# interface. One file per attribute keeps each value byte for byte, including
+# the ones this script has no reason to understand.
+#
+# Only files that do not exist yet are written, so a manual configuration
+# applied by an earlier start is never captured as "the default": the first
+# start happens before apply_led(), while the LEDs still show the kernel's
+# state.
+capture_defaults() {
+	local d name dir file attr
+
+	mkdir -p "$DEFAULTS_DIR" 2>/dev/null || return 0
+
+	for d in "$LED_ROOT"/*; do
+		[ -w "$d/brightness" ] || continue
+
+		name="${d##*/}"
+		dir="$(led_default_dir "$name")"
+		[ -e "$dir" ] && continue
+		# A flat snapshot left by a daemon older than this one still holds the
+		# state of this boot; do not capture over it.
+		[ -e "$DEFAULTS_DIR/$(printf '%s' "$name" | tr -c 'A-Za-z0-9_' '_')" ] &&
+			continue
+
+		mkdir -p "$dir" 2>/dev/null || continue
+
+		current_trigger "$d/trigger" > "$dir/trigger" 2>/dev/null
+		cat "$d/brightness" > "$dir/brightness" 2>/dev/null
+
+		for file in "$d"/*; do
+			[ -f "$file" ] || continue
+			[ -w "$file" ] || continue
+
+			attr="${file##*/}"
+			case "$attr" in
+				# trigger and brightness have their own files above and
+				# below, and are written in a fixed order on restore.
+				trigger|brightness) continue ;;
+				# Not state: the event files and the kernel's read-only
+				# limits (max_brightness and multi_index are 0444, but this
+				# runs as root, where -w alone does not say so).
+				uevent|brightness_hw_changed|max_brightness|multi_index) continue ;;
+			esac
+
+			cat "$file" > "$dir/$attr" 2>/dev/null
+		done
+	done
+}
+
+# Put one LED back into the state capture_defaults() recorded.
+#
+# Returns non-zero when nothing was recorded, in which case the caller leaves
+# the LED alone: inventing a state is worse than touching nothing.
+restore_default() {
+	local dir="$1" file name snap key value attr
+	local trigger='' brightness='' delay_on='' delay_off='' mi=''
+
+	[ -d "$dir" ] || return 1
+
+	name="${dir##*/}"
+	snap="$(led_default_dir "$name")"
+
+	if [ -d "$snap" ]; then
+		trigger="$(cat "$snap/trigger" 2>/dev/null)"
+		case "$trigger" in
+			''|*[!A-Za-z0-9_-]*) trigger='none' ;;
+		esac
+
+		# The trigger first: its attributes below only exist while it is the
+		# active one.
+		echo "$trigger" > "$dir/trigger" 2>/dev/null
+
+		for file in "$snap"/*; do
+			[ -f "$file" ] || continue
+			attr="${file##*/}"
+			case "$attr" in
+				trigger|brightness) continue ;;
+			esac
+			[ -f "$dir/$attr" ] || continue
+
+			cat "$file" > "$dir/$attr" 2>/dev/null
+		done
+
+		# Brightness last: a trigger change resets it, and the LED should only
+		# be lit once the trigger it belongs to is fully configured.
+		[ -f "$snap/brightness" ] &&
+			cat "$snap/brightness" > "$dir/brightness" 2>/dev/null
+
+		return 0
+	fi
+
+	# A flat key=value snapshot from a daemon older than this one. It is still
+	# the right state for the boot it was taken in, so it keeps working until
+	# the next reboot.
+	file="$DEFAULTS_DIR/$(printf '%s' "$name" | tr -c 'A-Za-z0-9_' '_')"
+	[ -f "$file" ] || return 1
+
+	while IFS='=' read -r key value; do
+		case "$key" in
+			trigger)         trigger="$value" ;;
+			brightness)      brightness="$value" ;;
+			delay_on)        delay_on="$value" ;;
+			delay_off)       delay_off="$value" ;;
+			multi_intensity) mi="$value" ;;
+		esac
+	done < "$file"
+
+	# The cache is written by us, but a value that is not a trigger name would
+	# be rejected by the kernel and leave the LED in whatever state it was in;
+	# `none` is the only safe reading of a damaged line.
+	case "$trigger" in
+		''|*[!A-Za-z0-9_-]*) trigger='none' ;;
+	esac
+	case "$brightness" in
+		''|*[!0-9]*) brightness='' ;;
+	esac
+
+	# The timer trigger is the one whose delays are part of its state; its
+	# delay attributes only exist while it is the active trigger, so trigger
+	# first and delays after.
+	if [ "$trigger" = 'timer' ]; then
+		echo timer > "$dir/trigger" 2>/dev/null
+		case "$delay_on" in
+			''|*[!0-9]*) ;;
+			*) echo "$delay_on" > "$dir/delay_on" 2>/dev/null ;;
+		esac
+		case "$delay_off" in
+			''|*[!0-9]*) ;;
+			*) echo "$delay_off" > "$dir/delay_off" 2>/dev/null ;;
+		esac
+	else
+		echo "$trigger" > "$dir/trigger" 2>/dev/null
+	fi
+
+	[ -n "$brightness" ] && echo "$brightness" > "$dir/brightness" 2>/dev/null
+
+	if [ -n "$mi" ] && [ -w "$dir/multi_intensity" ]; then
+		printf '%s\n' "$mi" > "$dir/multi_intensity" 2>/dev/null
+	fi
+
+	return 0
+}
+
+# What `brightness` currently says, as a percentage of max_brightness.
+led_live_pct() {
+	local dir="$1" maxb level
+
+	maxb="$(cat "$dir/max_brightness" 2>/dev/null)"
+	case "$maxb" in ''|*[!0-9]*) maxb=255 ;; esac
+	[ "$maxb" -gt 0 ] || maxb=255
+
+	level="$(cat "$dir/brightness" 2>/dev/null)"
+	case "$level" in ''|*[!0-9]*) level=0 ;; esac
+
+	led_pct "$level" "$maxb"
+}
+
+# ---------------------------------------------------------------------------
+# applying the settings
+# ---------------------------------------------------------------------------
+
+# The intensity of one channel for the configured colour, 0..255.
+#
+# The RGB group is built from three monochrome LEDs, so a colour is expressed
+# by giving each channel its own brightness rather than by writing a
+# multi_intensity triple.
+rgb_chan() {
+	case "$led_color" in
+		red)    case "$1" in red) echo 255 ;; *) echo 0 ;; esac ;;
+		green)  case "$1" in green) echo 255 ;; *) echo 0 ;; esac ;;
+		blue)   case "$1" in blue) echo 255 ;; *) echo 0 ;; esac ;;
+		yellow) case "$1" in red|green) echo 255 ;; *) echo 0 ;; esac ;;
+		purple) case "$1" in red|blue) echo 255 ;; *) echo 0 ;; esac ;;
+		white)  echo 255 ;;
+		*)      echo 255 ;;
+	esac
+}
+
+# Apply one setting set to all three channels of an RGB group.
+#
+# `rgb:<suffix>` is the page's synthetic name for red:<suffix>,
+# green:<suffix> and blue:<suffix>; it is not a kernel LED, which is why it is
+# expanded here rather than looked up as a directory. A channel the colour
+# leaves dark is switched off outright - a timer trigger on a zero-brightness
+# channel would only add an off-phase flicker of that colour to the mixture.
+apply_rgb_group() {
+	local suffix="$1" channel dir maxb intensity level pct best=0
+	local blink_dirs='' blink_levels=''
+
+	for channel in red green blue; do
+		dir="$LED_ROOT/$channel:$suffix"
+		[ -d "$dir" ] || continue
+		[ -w "$dir/brightness" ] || continue
+
+		case "$led_mode" in
+			off)
+				echo none > "$dir/trigger" 2>/dev/null
+				echo 0 > "$dir/brightness" 2>/dev/null
+				continue
+				;;
+			auto)
+				restore_default "$dir"
+				pct="$(led_live_pct "$dir")"
+				[ "$pct" -gt "$best" ] && best="$pct"
+				continue
+				;;
+		esac
+
+		maxb="$(cat "$dir/max_brightness" 2>/dev/null)"
+		case "$maxb" in ''|*[!0-9]*) maxb=255 ;; esac
+		[ "$maxb" -gt 0 ] || maxb=255
+
+		intensity="$(rgb_chan "$channel")"
+		# 100 (percent) * 255 (channel intensity) = 25500; half of it for rounding.
+		level=$(( (maxb * led_bright * intensity + 12750) / 25500 ))
+
+		if [ "$level" -le 0 ]; then
+			echo none > "$dir/trigger" 2>/dev/null
+			echo 0 > "$dir/brightness" 2>/dev/null
+			continue
+		fi
+
+		echo none > "$dir/trigger" 2>/dev/null
+		echo "$level" > "$dir/brightness" 2>/dev/null
+
+		# Blinking is done by the main loop, not by the timer trigger: three
+		# separate kernel timers do not keep the same phase (measured on the
+		# reference board: white blink shows as red, then cyan, then white),
+		# and a group whose channels blink out of step is not a white blink at
+		# all. The loop switches all of them together.
+		if [ "$led_effect" = 'blink' ]; then
+			blink_dirs="$blink_dirs $dir"
+			blink_levels="$blink_levels $level"
+		fi
+	done
+
+	if [ -n "$blink_dirs" ]; then
+		BLINK_DIRS="$blink_dirs"
+		BLINK_LEVELS="$blink_levels"
+	fi
+
+	case "$led_mode" in
+		auto)
+			led_state='auto'
+			led_bright_pct="$best"
+			;;
+		off)
+			led_state='off'
+			led_bright_pct=0
+			;;
+		*)
+			led_state="${led_color}_${led_effect}"
+			led_bright_pct="$led_bright"
+			;;
+	esac
+}
+
+# Apply the configured mode, effect, colour and brightness to one LED.
+apply_one_led() {
+	local dir="$1" maxb level
+
+	maxb="$(cat "$dir/max_brightness" 2>/dev/null)"
+	case "$maxb" in ''|*[!0-9]*) maxb=255 ;; esac
+	[ "$maxb" -gt 0 ] || maxb=255
+
+	level=$(( maxb * led_bright / 100 ))
+	[ "$level" -gt 0 ] || level=1
+
+	# The trigger is set before the brightness because switching triggers
+	# resets the LED, and the timer trigger needs a non-zero brightness to have
+	# anything to blink.
+	case "$led_effect" in
+		blink)
+			echo timer > "$dir/trigger" 2>/dev/null
+			echo 500 > "$dir/delay_on" 2>/dev/null
+			echo 500 > "$dir/delay_off" 2>/dev/null
+			;;
+		*)
+			echo none > "$dir/trigger" 2>/dev/null
+			;;
+	esac
+
+	[ -w "$dir/multi_intensity" ] && led_write_colour "$dir" "$led_color" "$led_bright"
+
+	echo "$level" > "$dir/brightness" 2>/dev/null
+
+	led_bright_pct="$(led_pct "$level" "$maxb")"
+
+	led_state="${led_color}_${led_effect}"
+}
+
+# True when some setting was stored under this LED's own name. The page only
+# writes the fields the user touched, so one option is enough; the rest fall
+# back to the global values, which is what the page shows for them too.
+led_has_own_settings() {
+	local prefix="$1" key value
+
+	for key in mode effect color brightness; do
+		config_get value led "${prefix}$key" '__lfc_unset__'
+		[ "$value" = '__lfc_unset__' ] || return 0
+	done
+
+	return 1
+}
+
+# Remember one LED for the status document's `leds` array. The entry is a
+# name|mode|effect|percent line; write_status() publishes the list when more than
+# one LED was driven, because then no single one describes the lighting. The
+# effect is the configured one - meaningless unless the mode is manual, but
+# carrying it beats making the reader infer it from a colour-and-effect token.
+record_led() {
+	LED_ENTRIES="$LED_ENTRIES$1|$led_mode|$led_effect|$led_bright_pct
+"
+	LED_COUNT=$(( LED_COUNT + 1 ))
+}
+
+# Apply every LED other than the selected one that has settings of its own.
+#
+# The page stores the four settings under the selected LED's name, and with the
+# RGB group switched off its three channels are meant to combine freely: blue
+# steady, green blinking, red off. That only works if each channel's settings
+# are applied, not just the ones belonging to the entry currently picked in the
+# LED list, which is merely the one being edited.
+#
+# An LED takes part only when it has settings of its own. Without any, it was
+# never configured, and writing to it would stomp on whatever the kernel is
+# doing with it - mmc0::'s activity trigger, for instance.
+#
+# The work runs in a subshell: apply_one_led() and restore_default() publish
+# led_state and led_bright_pct, and the status document describes the selected
+# LED, so the other LEDs' results must not leak out.
+apply_own_leds() {
+	local skip="$1" group_suffix="${2:-}" d name prefix mode effect colour bright entry
+
+	for d in "$LED_ROOT"/*; do
+		[ -d "$d" ] || continue
+		[ -w "$d/brightness" ] || continue
+
+		name="${d##*/}"
+		[ "$name" = "$skip" ] && continue
+
+		# While the group is ticked it owns its three channels outright; their
+		# own settings are dormant, not applied and then overwritten.
+		if [ -n "$group_suffix" ]; then
+			case "$name" in
+				red:"$group_suffix"|green:"$group_suffix"|blue:"$group_suffix")
+					continue ;;
+			esac
+		fi
+
+		prefix="$(printf '%s' "$name" | tr -c 'A-Za-z0-9_' '_')_"
+
+		led_has_own_settings "$prefix" || continue
+
+		config_get mode led "${prefix}mode" "$led_mode_def"
+		config_get effect led "${prefix}effect" "$led_effect_def"
+		config_get colour led "${prefix}color" "$led_color_def"
+		config_get bright led "${prefix}brightness" "$led_bright_def"
+
+		entry="$(
+			led_mode="$mode"
+			led_effect="$effect"
+			led_color="$colour"
+			led_bright="$bright"
+			led_state=''
+			led_bright_pct=0
+
+			case "$mode" in
+				off)
+					echo none > "$d/trigger" 2>/dev/null
+					echo 0 > "$d/brightness" 2>/dev/null
+					led_state='off'
+					led_bright_pct=0
+					;;
+				auto)
+					led_state='auto'
+					if restore_default "$d"; then
+						led_bright_pct="$(led_live_pct "$d")"
+					else
+						led_bright_pct="$led_bright"
+					fi
+					;;
+				*)
+					apply_one_led "$d"
+					;;
+			esac
+
+			printf '%s|%s|%s|%s\n' "$name" "$mode" "$effect" \
+				"$led_bright_pct"
+		)"
+
+		LED_ENTRIES="$LED_ENTRIES$entry
+"
+		LED_COUNT=$(( LED_COUNT + 1 ))
+	done
+}
+
+apply_led() {
+	local dir
+
+	case "$led_mode" in
+		auto) led_state='auto' ;;
+		*)    led_state='off' ;;
+	esac
+
+	[ -n "$led_device" ] || return 0
+
+	# The page's RGB group is a synthetic name, not a kernel LED; expand it
+	# before the path check below, which would otherwise look for a directory
+	# that does not exist. The suffix becomes part of a path too, so it gets
+	# the same check the plain name gets.
+	case "$led_device" in
+		rgb:*)
+			case "${led_device#rgb:}" in
+				''|*/*|.*) return 0 ;;
+			esac
+			# The group owns its three channels; any other configured LED
+			# keeps being driven.
+			apply_own_leds "$led_device" "${led_device#rgb:}"
+			apply_rgb_group "${led_device#rgb:}"
+			record_led "$led_device"
+			return 0
+			;;
+	esac
+
+	# The device name comes from UCI and is used as a path component. It is
+	# written through LuCI by root and picked from a list of what the kernel
+	# actually has, but it is still checked here: a stray slash or a leading dot
+	# would otherwise let the setting address a path outside /sys/class/leds.
+	case "$led_device" in
+		*/*|.*|'') return 0 ;;
+	esac
+
+	dir="$LED_ROOT/$led_device"
+	[ -d "$dir" ] || return 0
+
+	# Other configured LEDs are applied first, so that the state reported after
+	# this function belongs to the selected one.
+	apply_own_leds "$led_device"
+
+	if [ "$led_mode" = 'off' ]; then
+		echo none > "$dir/trigger" 2>/dev/null
+		echo 0 > "$dir/brightness" 2>/dev/null
+		led_bright_pct=0
+		record_led "$led_device"
+		return 0
+	fi
+
+	if [ "$led_mode" = 'auto' ]; then
+		led_state='auto'
+		if restore_default "$dir"; then
+			led_bright_pct="$(led_live_pct "$dir")"
+		else
+			led_bright_pct="$led_bright"
+		fi
+		record_led "$led_device"
+		return 0
+	fi
+
+	apply_one_led "$dir"
+	record_led "$led_device"
+	return 0
+}
+
+# ---------------------------------------------------------------------------
+# fan
+# ---------------------------------------------------------------------------
+
+# The hwmon directory of the fan named by the argument, or of the configured
+# fan when there is none, or empty. Matched by the name the driver reports, not
+# by the hwmon index - see the header.
+fan_dir() {
+	local d name want="${1:-$fan_hwmon}"
+
+	for d in "$HWMON_ROOT"/hwmon*; do
+		[ -r "$d/name" ] || continue
+		name="$(cat "$d/name" 2>/dev/null)"
+		[ "$name" = "$want" ] || continue
+		[ -w "$d/pwm1" ] || continue
+
+		printf '%s\n' "$d"
+		return 0
+	done
+
+	return 1
+}
+
+# True when some thermal zone binds a fan cooling device, which means the kernel
+# can drive this fan itself.
+kernel_auto_available() {
+	local l
+
+	for l in "$THERMAL_ROOT"/thermal_zone*/cdev*; do
+		[ -e "$l" ] || continue
+
+		case "$(cat "$l/type" 2>/dev/null)" in
+			*fan*) return 0 ;;
+		esac
+	done
+
+	return 1
+}
+
+# Hottest readable sensor, in whole degrees Celsius.
+#
+# A channel the driver has flagged as faulty is skipped rather than believed.
+# Its input register still reads whatever the chip left in it, and on an
+# unconnected thermal diode that is the top of its range: the NCT7802 on the
+# Gemtek W1700K reports 127.875 °C on its second channel with temp2_fault set,
+# which is hot enough to trip `overtemp` and pin the fan at full speed for
+# ever. The fault attribute is the driver's own verdict on the channel, so it
+# is what decides; a driver that publishes none keeps the old behaviour.
+max_temp_c() {
+	local d f t v max='' chan
+
+	for d in "$THERMAL_ROOT"/thermal_zone*; do
+		[ -r "$d/temp" ] || continue
+		t="$(cat "$d/temp" 2>/dev/null)"
+		case "$t" in ''|*[!0-9-]*) continue ;; esac
+
+		v=$(( t / 1000 ))
+		[ -z "$max" ] || [ "$v" -gt "$max" ] && max="$v"
+	done
+
+	for d in "$HWMON_ROOT"/hwmon*; do
+		for f in "$d"/temp*_input; do
+			[ -r "$f" ] || continue
+
+			# Only channels that answered the startup probe. One that did
+			# not would put the kernel back into the 10-17 s wait described
+			# in probe_temp_channels(), and stall the whole radio with it.
+			case "$TEMP_CHANNELS" in
+				*"$f"*) ;;
+				*) continue ;;
+			esac
+
+			# temp2_input -> temp2, so the channel's own fault flag can be
+			# read alongside its reading.
+			chan="${f##*/}"
+			chan="${chan%_input}"
+
+			case "$(cat "$d/${chan}_fault" 2>/dev/null)" in
+				0|'') ;;
+				*) continue ;;
+			esac
+
+			t="$(cat "$f" 2>/dev/null)"
+			case "$t" in ''|*[!0-9-]*) continue ;; esac
+
+			v=$(( t / 1000 ))
+			[ -z "$max" ] || [ "$v" -gt "$max" ] && max="$v"
+		done
+	done
+
+	printf '%s\n' "${max:-0}"
+}
+
+# Fill TEMP_CHANNELS with the temp*_input files that answer promptly.
+#
+# Not every hwmon channel does. ath12k registers one hwmon per radio link, and
+# on a link whose firmware does not come up the temperature read is carried by
+# a WMI command that goes unanswered: the read blocks for 10-17 s and only
+# then fails. The damage is not confined to this daemon. While that command is
+# pending every other query on the same radio queues behind it, so iwinfo -
+# and with it LuCI's status page, which asks every radio for its station list
+# - freezes for the same 10-17 s.
+#
+# A blocking sysfs read cannot be cancelled from userspace; the process sits
+# in D state until the kernel returns. The only cure is not to issue it more
+# than once. So every channel is read once here, in parallel, and given two
+# seconds. Channels still blocked when the grace period runs out are dropped,
+# and max_temp_c() never touches them again. Healthy sensors cost one parallel
+# read at startup; a broken one costs a single stall per boot instead of one
+# every INTERVAL seconds.
+probe_temp_channels() {
+	local d f num=0
+
+	PROBE_DIR="/tmp/.ledfancontrol-probe.$$"
+	mkdir -p "$PROBE_DIR" || return 0
+
+	for d in "$HWMON_ROOT"/hwmon*; do
+		for f in "$d"/temp*_input; do
+			[ -r "$f" ] || continue
+			num=$(( num + 1 ))
+			cat "$f" > "$PROBE_DIR/$num.out" 2>/dev/null &
+			printf '%s %s %s\n' "$num" "$f" "$!" >> "$PROBE_DIR/index"
+		done
+	done
+
+	sleep 2
+
+	TEMP_CHANNELS=''
+	while read -r num f pid; do
+		# Still running after two seconds: the read is stuck in the driver.
+		# Leave it to finish on its own; do not wait for it.
+		kill -0 "$pid" 2>/dev/null && continue
+		wait "$pid" 2>/dev/null
+		case "$(cat "$PROBE_DIR/$num.out" 2>/dev/null)" in
+			''|*[!0-9-]*) continue ;;
+		esac
+		TEMP_CHANNELS="$TEMP_CHANNELS$f
+"
+	done < "$PROBE_DIR/index"
+
+	rm -rf "$PROBE_DIR"
+}
+
+# The automatic curve, in percent. Flat at min_pwm up to min_temp, linear from
+# there to 100% at max_temp, and pinned to 100% at or above overtemp.
+curve_pwm() {
+	local t="$1" span pwm
+
+	[ "$t" -ge "$fan_overtemp" ] && { printf '100\n'; return; }
+
+	if [ "$t" -le "$fan_min_temp" ]; then
+		pwm="$fan_min_pwm"
+	else
+		span=$(( fan_max_temp - fan_min_temp ))
+		[ "$span" -gt 0 ] || span=1
+
+		pwm=$(( fan_min_pwm + (100 - fan_min_pwm) * (t - fan_min_temp) / span ))
+	fi
+
+	[ "$pwm" -gt 100 ] && pwm=100
+	[ "$pwm" -lt "$fan_min_pwm" ] && pwm="$fan_min_pwm"
+
+	printf '%s\n' "$pwm"
+}
+
+# ---------------------------------------------------------------------------
+# handing the hardware back
+# ---------------------------------------------------------------------------
+
+# The fan state is snapshotted for the same reason the LED state is: the
+# uninstaller has to hand the fan back the way this boot left it, rather than
+# to a value this package invented. Only the first start after a boot records
+# it, and it is recorded before pwm1_enable is written further down.
+capture_fan_default() {
+	local file="$DEFAULTS_DIR/fan"
+
+	[ -n "$FAN_DIR" ] || return 0
+	[ -e "$file" ] && return 0
+	mkdir -p "$DEFAULTS_DIR" 2>/dev/null || return 0
+
+	{
+		printf 'hwmon=%s\n' "$fan_hwmon"
+		printf 'pwm1_enable=%s\n' "$(cat "$FAN_DIR/pwm1_enable" 2>/dev/null)"
+		printf 'pwm1=%s\n' "$(cat "$FAN_DIR/pwm1" 2>/dev/null)"
+	} > "$file" 2>/dev/null
+}
+
+# Undo everything this daemon may have changed. The package's prerm runs it as
+# `ledfancontrol-daemon restore`, once, after the service has been stopped.
+#
+# Anything without a snapshot is left alone: the daemon never wrote it, so
+# there is nothing to undo and inventing a state would be worse than touching
+# nothing. That is also what keeps the vendor backend untouched - with
+# factory-pwm installed this daemon never starts and records nothing.
+restore_hardware() {
+	local d file key value want='' enable='' pwm='' dir=''
+
+	for d in "$LED_ROOT"/*; do
+		[ -d "$d" ] || continue
+		restore_default "$d"
+	done
+
+	file="$DEFAULTS_DIR/fan"
+	[ -r "$file" ] || return 0
+
+	while IFS='=' read -r key value; do
+		case "$key" in
+			hwmon)       want="$value" ;;
+			pwm1_enable) enable="$value" ;;
+			pwm1)        pwm="$value" ;;
+		esac
+	done < "$file"
+
+	dir="$(fan_dir "${want:-$fan_hwmon}")" || return 0
+
+	# The duty cycle first: the channel is still in manual mode, so the write
+	# lands; switching pwm1_enable afterwards may hand the fan to the kernel
+	# governor, whose own value then takes over.
+	case "$pwm" in
+		''|*[!0-9]*) ;;
+		*) echo "$pwm" > "$dir/pwm1" 2>/dev/null ;;
+	esac
+	case "$enable" in
+		''|*[!0-9]*) ;;
+		*) echo "$enable" > "$dir/pwm1_enable" 2>/dev/null ;;
+	esac
+}
+
+# Not a daemon mode: the uninstaller starts the daemon this way exactly once,
+# so that removing the package does not leave the lights and the fan in
+# whatever state the daemon last set.
+if [ "${1:-}" = 'restore' ]; then
+	restore_hardware
+	exit 0
+fi
+
+# ---------------------------------------------------------------------------
+# status
+# ---------------------------------------------------------------------------
+
+write_status() {
+	local tmp="$STATUS.$$" d t
+
+	{
+		printf '{\n'
+		printf '\t"updated": "%s",\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+		printf '\t"led": "%s",\n' "$led_state"
+		printf '\t"led_mode": "%s",\n' "$led_mode"
+		printf '\t"brightness_percent": %s,\n' "$led_bright_pct"
+		printf '\t"fan_mode": "%s",\n' "$fan_mode"
+		printf '\t"fan_owner": "%s",\n' "$fan_owner"
+		printf '\t"target_pwm": %s,\n' "$target_pwm"
+		printf '\t"fan_pwm_0_255": %s,\n' "$pwm255"
+		printf '\t"thermal_state": %s,\n' "$thermal_state"
+
+		# When the page drove more than one LED - the three channels of the RGB
+		# lamp, or any other LED configured on its own - no single state and
+		# brightness describes the lighting, so the list goes out beside the
+		# scalars. The scalars keep describing the selected LED, which is what
+		# older pages read. Sorted by name so that the caption is stable.
+		if [ "$LED_COUNT" -gt 1 ]; then
+			(
+				IFS='
+'
+				sep=''
+				printf '\t"leds": [\n'
+				for entry in $(printf '%s' "$LED_ENTRIES" | sort); do
+					name="${entry%%|*}"
+					rest="${entry#*|}"
+					mode="${rest%%|*}"
+					rest="${rest#*|}"
+					effect="${rest%%|*}"
+					pct="${rest#*|}"
+					printf '%s\t\t{"name": "%s", "mode": "%s", "effect": "%s", "brightness_percent": %s}' \
+						"$sep" "$name" "$mode" "$effect" "$pct"
+					sep=',
+'
+				done
+				printf '\n\t],\n'
+			)
+		fi
+
+		# The hottest reading is repeated inside `sensors` rather than only
+		# sitting at the top level, because that is the object the view renders
+		# and the descriptor's entry for it is keyed there. It is the first key
+		# so that it heads the list.
+		printf '\t"sensors": {\n\t\t"hottest_c": %s' "$hottest"
+		for d in "$THERMAL_ROOT"/thermal_zone*; do
+			[ -r "$d/temp" ] || continue
+			t="$(cat "$d/temp" 2>/dev/null)"
+			case "$t" in ''|*[!0-9-]*) continue ;; esac
+
+			printf ',\n\t\t"%s": %s' "${d##*/}" "$(( t / 1000 ))"
+		done
+		printf '\n\t}\n'
+		printf '}\n'
+	} > "$tmp" 2>/dev/null && mv "$tmp" "$STATUS" 2>/dev/null
+}
+
+# ---------------------------------------------------------------------------
+# main loop
+# ---------------------------------------------------------------------------
+
+led_state='off'
+
+# The reported brightness. Every path in apply_led() that actually writes
+# `brightness` overwrites this with the LED's effective percentage; the ones that
+# return early because there is no LED to drive leave the configured value, which
+# is what the document has always carried there.
+led_bright_pct="$led_bright"
+
+# One name|mode|effect|percent line per LED the start actually drove - see
+# record_led(). More than one means the page's LEDs were combined, and the
+# status document lists them instead of describing a single one.
+LED_ENTRIES=''
+LED_COUNT=0
+
+target_pwm=0
+pwm255=0
+hottest=0
+thermal_state=0
+
+# Filled by apply_rgb_group() when the configured effect is blinking: the
+# channels it drives and the level each one is toggled to. Empty means no
+# userspace blinking.
+BLINK_DIRS=''
+BLINK_LEVELS=''
+blink_on=0
+
+# Counts one-second loop passes; the fan and the status document run every
+# INTERVAL of them, the way they used to run every INTERVAL seconds.
+tick=$(( INTERVAL - 1 ))
+
+# Snapshot the kernel's own LED state before the first apply touches anything;
+# this is what auto mode restores. The snapshot is per boot and only fills in
+# missing entries, so a restart keeps the state captured by the boot's first
+# start rather than recording the daemon's own settings as "defaults".
+capture_defaults
+
+apply_led
+
+# Which hwmon temperature channels answer, decided once before the loop.
+TEMP_CHANNELS=''
+probe_temp_channels
+
+FAN_DIR="$(fan_dir)" || FAN_DIR=''
+
+# Before the first write to pwm1_enable: this is what the uninstaller restores.
+capture_fan_default
+
+fan_owner='none'
+
+if [ -n "$FAN_DIR" ]; then
+	if [ "$fan_mode" = 'auto' ] && [ "$fan_kernel_governor" = '1' ] && kernel_auto_available; then
+		# Explicitly configured to let the kernel own the fan; this daemon only
+		# reports on it. Off by default: the page's curve and minimum would
+		# otherwise be promised and silently ignored.
+		FAN_KERNEL=1
+		fan_owner='kernel'
+		echo 2 > "$FAN_DIR/pwm1_enable" 2>/dev/null
+	else
+		FAN_KERNEL=0
+		fan_owner='daemon'
+		echo 1 > "$FAN_DIR/pwm1_enable" 2>/dev/null
+	fi
+else
+	FAN_KERNEL=0
+fi
+
+while :; do
+	# A blinking RGB group is switched here, all channels at once, rather
+	# than through the kernel's timer trigger - see apply_rgb_group(). The
+	# loop runs every second so the blink has a period even though busybox
+	# sleep(1) has no sub-second resolution on this target; the fan and the
+	# status document keep their own cadence via the tick below.
+	if [ -n "$BLINK_DIRS" ]; then
+		set -- $BLINK_LEVELS
+
+		if [ "$blink_on" = 1 ]; then
+			blink_on=0
+			for blink_dir in $BLINK_DIRS; do
+				echo 0 > "$blink_dir/brightness" 2>/dev/null
+			done
+		else
+			blink_on=1
+			for blink_dir in $BLINK_DIRS; do
+				echo "${1:-0}" > "$blink_dir/brightness" 2>/dev/null
+				shift
+			done
+		fi
+	fi
+
+	tick=$(( tick + 1 ))
+	if [ "$tick" -lt "$INTERVAL" ]; then
+		sleep 1
+		continue
+	fi
+	tick=0
+
+	hottest="$(max_temp_c)"
+
+	if [ -n "$FAN_DIR" ] && [ "$FAN_KERNEL" = 0 ]; then
+		if [ "$fan_mode" = 'manual' ]; then
+			target_pwm="$fan_man_pwm"
+		else
+			target_pwm="$(curve_pwm "$hottest")"
+		fi
+
+		[ "$target_pwm" -gt 100 ] && target_pwm=100
+
+		# min_pwm is a floor for both modes, not just for the curve. A fan
+		# driven too slowly stalls, and some do not restart from a stall at all,
+		# so a manual setting below the floor is raised to it rather than
+		# obeyed. The status document reports what was actually applied, which
+		# is how a clamped setting becomes visible instead of silent.
+		[ "$target_pwm" -lt "$fan_min_pwm" ] && target_pwm="$fan_min_pwm"
+
+		pwm255=$(( target_pwm * 255 / 100 ))
+
+		# Write when the target moved. When it has not, read pwm1 back before
+		# trusting it: a thermal zone that binds this fan as a cooling device
+		# lets the kernel's governor write pwm1 at a trip point regardless of
+		# who set it, and comparing only against last_pwm255 would leave the
+		# fan at the governor's duty until the target happened to change.
+		if [ "$pwm255" != "$last_pwm255" ]; then
+			echo "$pwm255" > "$FAN_DIR/pwm1" 2>/dev/null
+			last_pwm255="$pwm255"
+		else
+			cur="$(cat "$FAN_DIR/pwm1" 2>/dev/null)"
+			case "$cur" in ''|*[!0-9]*) cur="$pwm255" ;; esac
+			if [ "$cur" != "$pwm255" ]; then
+				echo "$pwm255" > "$FAN_DIR/pwm1" 2>/dev/null
+			fi
+		fi
+	elif [ -n "$FAN_DIR" ]; then
+		# The kernel is driving it; report what it settled on.
+		pwm255="$(cat "$FAN_DIR/pwm1" 2>/dev/null)"
+		case "$pwm255" in ''|*[!0-9]*) pwm255=0 ;; esac
+		target_pwm=$(( pwm255 * 100 / 255 ))
+	fi
+
+	# The thermal state is a 0..10 ladder, the same shape the vendor daemon
+	# reports, so that the view can render either backend without knowing which
+	# one it is talking to.
+	span=$(( fan_max_temp - fan_min_temp ))
+	[ "$span" -gt 0 ] || span=1
+
+	if [ "$hottest" -ge "$fan_overtemp" ]; then
+		thermal_state=10
+	else
+		thermal_state=$(( (hottest - fan_min_temp) * 10 / span ))
+		[ "$thermal_state" -lt 0 ] && thermal_state=0
+		[ "$thermal_state" -gt 10 ] && thermal_state=10
+	fi
+
+	write_status
+
+	sleep 1
+done

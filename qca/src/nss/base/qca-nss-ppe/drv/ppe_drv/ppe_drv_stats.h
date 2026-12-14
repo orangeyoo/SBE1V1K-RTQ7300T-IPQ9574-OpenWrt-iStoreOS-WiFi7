@@ -262,6 +262,10 @@ struct ppe_drv_comm_stats {
 	atomic64_t v4_tun_create_reconfig;		/* No of v4 tunnel decap reconfiguration due to IP address change */
 	atomic64_t v6_tun_create_reconfig;		/* No of v6 tunnel decap reconfiguration due to IP address change */
 	atomic64_t v6_to_v4_detach_fail;		/* No of V6 to V4 detach failed */
+	atomic64_t v4_assist_rule_destroy_fail_stale_flow;	/* No of v4 assist destroy skipped due to stale/mismatched flow */
+	atomic64_t v6_assist_rule_destroy_fail_stale_flow;	/* No of v6 assist destroy skipped due to stale/mismatched flow */
+	atomic64_t v4_flow_del_fail_invalid_ptr;		/* No of v4 flow_del refused due to invalid/mismatched ptr */
+	atomic64_t v6_flow_del_fail_invalid_ptr;		/* No of v6 flow_del refused due to invalid/mismatched ptr */
 };
 
 /*

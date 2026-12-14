@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: ISC
  */
 
+#include <linux/mm.h>
 #include <linux/ip.h>
 #include <net/vxlan.h>
 #include <linux/in.h>
@@ -1059,6 +1060,9 @@ static bool ppe_drv_tun_mapt_translate_v6_to_v4(bool is_flow_dir, struct net_dev
 	}
 
 	pcf_v4 = flow->pcf.v4;
+	if (unlikely(!pcf_v4 || !virt_addr_valid(pcf_v4))) {
+		return false;
+	}
 
 	conn_v4 = ppe_drv_v4_conn_flow_conn_get(pcf_v4);
 	pcr_v4 = (pcf_v4 == &conn_v4->pcf) ? &conn_v4->pcr : &conn_v4->pcf;

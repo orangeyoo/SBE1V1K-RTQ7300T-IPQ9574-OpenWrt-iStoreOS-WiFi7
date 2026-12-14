@@ -119,7 +119,6 @@ endef
 TARGET_DEVICES += qcom_db-al01-c2
 
 
-# SBE1V1K (Askey RTQ7300T) port: Copyright (c) 2026 Orangeyoo <Orangeyoo@50848>
 define Device/orangeyoo_sbe1v1k
 	$(call Device/FitImageLzma)
 	DEVICE_VENDOR := Orangeyoo
@@ -165,6 +164,7 @@ define Device/orangeyoo_sbe1v1k
 		dns2socks ipt2socks microsocks tcping xray-core sing-box \
 		luci-app-dockerman cgroupfs-mount luci-app-turboacc \
 		yq orangeyoo-openclash-core -syslog-ng kmod-leds-pwm \
+		luci-app-ledfancontrol luci-i18n-ledfancontrol-zh-cn \
 		block-mount kmod-fs-exfat kmod-fs-xfs \
 		kmod-loop fdisk lsblk blkid parted kmod-dummy kmod-netlink-diag \
 		wget-ssl kmod-wireguard wireguard-tools luci-proto-wireguard \

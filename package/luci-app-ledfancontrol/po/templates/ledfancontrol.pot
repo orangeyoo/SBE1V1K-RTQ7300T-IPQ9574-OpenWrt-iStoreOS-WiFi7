@@ -1,0 +1,319 @@
+# Translation template for luci-app-ledfancontrol.
+# Copyright (C) 2026 Arthur97172 <arthur97172@outlook.com>
+# This file is distributed under the same license as the package.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: luci-app-ledfancontrol 1.2.0\n"
+"Report-Msgid-Bugs-To: https://github.com/Arthur97172/luci-app-ledfancontrol/issues\n"
+"POT-Creation-Date: 2026-10-15 00:00+0000\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: htdocs/luci-static/resources/ledfancontrol/backend.js:60
+msgid "Wi-Fi 0"
+msgstr ""
+
+#: htdocs/luci-static/resources/ledfancontrol/backend.js:61
+msgid "Wi-Fi 1"
+msgstr ""
+
+#: htdocs/luci-static/resources/ledfancontrol/backend.js:62
+msgid "Wi-Fi 2"
+msgstr ""
+
+#: htdocs/luci-static/resources/ledfancontrol/backend.js:63
+msgid "CPU max"
+msgstr ""
+
+#: htdocs/luci-static/resources/ledfancontrol/backend.js:64
+msgid "IoT"
+msgstr ""
+
+#: htdocs/luci-static/resources/ledfancontrol/backend.js:87
+msgid "Automatic (follow WAN, boot and upgrade state)"
+msgstr ""
+
+#: htdocs/luci-static/resources/ledfancontrol/backend.js:88
+#: htdocs/luci-static/resources/ledfancontrol/backend.js:287
+msgid "Manual"
+msgstr ""
+
+#: htdocs/luci-static/resources/ledfancontrol/backend.js:89
+#: htdocs/luci-static/resources/ledfancontrol/backend.js:286
+msgid "Off"
+msgstr ""
+
+#: htdocs/luci-static/resources/ledfancontrol/backend.js:93
+msgid "Automatic (multi-sensor thermal table)"
+msgstr ""
+
+#: htdocs/luci-static/resources/ledfancontrol/backend.js:94
+#: htdocs/luci-static/resources/ledfancontrol/backend.js:292
+msgid "Manual fixed speed"
+msgstr ""
+
+#: htdocs/luci-static/resources/ledfancontrol/backend.js:113
+#: htdocs/luci-static/resources/ledfancontrol/backend.js:205
+msgid "Blue"
+msgstr ""
+
+#: htdocs/luci-static/resources/ledfancontrol/backend.js:114
+#: htdocs/luci-static/resources/ledfancontrol/backend.js:206
+msgid "Red"
+msgstr ""
+
+#: htdocs/luci-static/resources/ledfancontrol/backend.js:115
+#: htdocs/luci-static/resources/ledfancontrol/backend.js:207
+msgid "Green"
+msgstr ""
+
+#: htdocs/luci-static/resources/ledfancontrol/backend.js:116
+#: htdocs/luci-static/resources/ledfancontrol/backend.js:208
+msgid "Yellow"
+msgstr ""
+
+#: htdocs/luci-static/resources/ledfancontrol/backend.js:117
+#: htdocs/luci-static/resources/ledfancontrol/backend.js:209
+msgid "Purple"
+msgstr ""
+
+#: htdocs/luci-static/resources/ledfancontrol/backend.js:118
+#: htdocs/luci-static/resources/ledfancontrol/backend.js:210
+msgid "White"
+msgstr ""
+
+#: htdocs/luci-static/resources/ledfancontrol/backend.js:126
+#: htdocs/luci-static/resources/ledfancontrol/backend.js:248
+msgid "Solid on"
+msgstr ""
+
+#: htdocs/luci-static/resources/ledfancontrol/backend.js:127
+#: htdocs/luci-static/resources/ledfancontrol/backend.js:258
+msgid "Blinking"
+msgstr ""
+
+#: htdocs/luci-static/resources/ledfancontrol/backend.js:128
+msgid "Breathing"
+msgstr ""
+
+#: htdocs/luci-static/resources/ledfancontrol/backend.js:129
+msgid "Rainbow fade"
+msgstr ""
+
+#: htdocs/luci-static/resources/ledfancontrol/backend.js:130
+msgid "Factory red/blue alternating blink"
+msgstr ""
+
+#: htdocs/luci-static/resources/ledfancontrol/backend.js:131
+msgid "Factory red/blue alternating breathing"
+msgstr ""
+
+#: htdocs/luci-static/resources/ledfancontrol/backend.js:132
+msgid "Factory red/white alternating blink"
+msgstr ""
+
+#: htdocs/luci-static/resources/ledfancontrol/backend.js:133
+msgid "Factory red to blue, red held longer"
+msgstr ""
+
+#: htdocs/luci-static/resources/ledfancontrol/backend.js:134
+msgid "Factory red to blue, equal timing"
+msgstr ""
+
+#: htdocs/luci-static/resources/ledfancontrol/backend.js:135
+msgid "Factory dim blue"
+msgstr ""
+
+#: htdocs/luci-static/resources/ledfancontrol/backend.js:267
+msgid "Hottest sensor"
+msgstr ""
+
+#: htdocs/luci-static/resources/ledfancontrol/backend.js:291
+msgid "Automatic (thermal curve)"
+msgstr ""
+
+#: htdocs/luci-static/resources/ledfancontrol/backend.js:338
+msgid "Curve start temperature"
+msgstr ""
+
+#: htdocs/luci-static/resources/ledfancontrol/backend.js:339
+msgid "At or below this temperature the fan runs at the minimum speed."
+msgstr ""
+
+#: htdocs/luci-static/resources/ledfancontrol/backend.js:344
+msgid "Curve full-speed temperature"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/ledfancontrol.js:190
+msgid ""
+"At this temperature the fan reaches full speed, and stays there above it."
+msgstr ""
+
+#: htdocs/luci-static/resources/ledfancontrol/backend.js:350
+msgid "Emergency temperature"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/ledfancontrol.js:190
+msgid ""
+"At or above this temperature the fan is forced to full speed regardless of "
+"the curve."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/ledfancontrol.js:69
+msgid "The backend has not reported a status yet."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/ledfancontrol.js:76
+msgid "No readable sensors."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/ledfancontrol.js:96
+msgid "thermal state"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/ledfancontrol.js:99
+#: htdocs/luci-static/resources/view/ledfancontrol.js:104
+msgid "target"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/ledfancontrol.js:100
+msgid "measured"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/ledfancontrol.js:108
+msgid "Lighting"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/ledfancontrol.js:109
+msgid "brightness"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/ledfancontrol.js:111
+msgid "Fan"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/ledfancontrol.js:112
+msgid "Temperature"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/ledfancontrol.js:155
+#: htdocs/luci-static/resources/view/ledfancontrol.js:189
+msgid "LED & Fan Control"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/ledfancontrol.js:190
+#, javascript-format
+msgid ""
+"This device has a \"%s\" backend, but this version of the page has no "
+"support for it."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/ledfancontrol.js:159
+msgid "No supported LED and fan backend was found on this device."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/ledfancontrol.js:190
+msgid ""
+"The backend is installed and running; it is only this configuration page "
+"that is out of date."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/ledfancontrol.js:190
+msgid ""
+"This page drives the lighting and the fan either through a vendor daemon or "
+"through the kernel's own LED, hwmon and thermal interfaces. Neither was "
+"found here."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/ledfancontrol.js:190
+msgid ""
+"Unified control of the RGB PWM lighting and of the fan thermal control. A "
+"change takes effect as soon as it is saved and applied."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/ledfancontrol.js:215
+msgid "Live status"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/ledfancontrol.js:217
+msgid "Reading…"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/ledfancontrol.js:224
+msgid "System RGB LED"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/ledfancontrol.js:233
+msgid "LED"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/ledfancontrol.js:237
+msgid "multicolour"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/ledfancontrol.js:245
+#: htdocs/luci-static/resources/view/ledfancontrol.js:338
+msgid "Control mode"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/ledfancontrol.js:264
+msgid "Manual colour"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/ledfancontrol.js:290
+msgid "Manual effect"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/ledfancontrol.js:300
+msgid "Brightness"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/ledfancontrol.js:311
+msgid "Cooling fan"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/ledfancontrol.js:321
+msgid "Fan device"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/ledfancontrol.js:325
+msgid "with tachometer"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/ledfancontrol.js:340
+#, javascript-format
+msgid "Manual mode still keeps the forced full speed protection above %d °C."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/ledfancontrol.js:381
+msgid "Minimum speed in automatic mode"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/ledfancontrol.js:384
+msgid "recommended"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/ledfancontrol.js:394
+msgid "Manual target speed"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/ledfancontrol.js:436
+#, javascript-format
+msgid "Failed to apply the settings: %s"
+msgstr ""
+
+#: htdocs/luci-static/resources/ledfancontrol/backend.js:288
+msgid "RGB group"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/ledfancontrol.js:904
+msgid "RGB light group"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/ledfancontrol.js:1009
+msgid ""
+"Every LED with saved settings is driven; this list picks the one the fields "
+"below edit."
+msgstr ""

@@ -1,0 +1,37 @@
+# LED & fan control (luci-app-ledfancontrol, generic sysfs backend).
+#
+# Shipped by orangeyoo-defaults so that the package's own uci-defaults, which
+# carry the generic upstream values, never run: it only writes this file when
+# it is missing.
+#
+# The daemon drives the fan from the hottest of all sensors. On this board that
+# is a QCN9224 radio at about 60-65 C when the unit is idle under the stock
+# kernel policy; top-glue, the zone the kernel governor watches, stays
+# 10-15 C cooler than that.
+
+config led 'led'
+	# The RGB group (red:/green:/blue:status) with "auto": the daemon restores
+	# the state the LEDs had after boot, so nothing changes until the page is used.
+	option device 'rgb:status'
+	option mode 'auto'
+	option effect 'on'
+	option color 'blue'
+	option brightness '100'
+
+config fan 'fan'
+	option mode 'auto'
+	option hwmon 'pwmfan'
+	# Floor 20 % (pwm 51, about 1470 rpm). The page offers 10 % steps and
+	# upstream starts at 30 %. 10 % (pwm 25) is below what this fan does
+	# reliably: from standstill it needs more than 6 s to start there and then
+	# turns about 500 rpm, where the kernel's lowest cooling level (pwm 36)
+	# starts in 2 s and turns about 950 rpm.
+	option min_pwm '20'
+	option manual_pwm '60'
+	# Above the idle temperatures: anything hotter must speed the fan up
+	# rather than hold it at the floor.
+	option min_temp '65'
+	# Full speed at 90 C, emergency at 100 C are the upstream defaults, and
+	# the page's help text names 100 C.
+	option max_temp '90'
+	option overtemp '100'

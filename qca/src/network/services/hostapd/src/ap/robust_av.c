@@ -1452,7 +1452,14 @@ static bool hostapd_mscs_flow_exists(struct hostapd_data *hapd,
 
 	for (idx = 0; idx < sta->mscs_ctxt->available_idx; idx++) {
 	     te = sta->mscs_ctxt->flow_info[idx];
-	     if (!os_memcmp(new_te, &te, sizeof(struct hostapd_tclas_elements)))
+	     /* The classifier only. num_rules and rule_handle are bookkeeping
+	      * that a stored entry gains once its nftables rule has been
+	      * programmed, so comparing the whole struct never matched a flow
+	      * the driver reported again: every report of one flow was stored
+	      * as a new one until the table was full, and from then on each
+	      * report logged "Rule could not be programmed". */
+	     if (!os_memcmp(new_te, &te,
+			    offsetof(struct hostapd_tclas_elements, num_rules)))
 		 return true;
 	}
 
@@ -2094,7 +2101,16 @@ static int hostapd_mscs_add_nft_rule(struct hostapd_data *hapd,
 		return -EEXIST;
 
 	if (hostapd_mscs_add_flow_info(sta, te)) {
-		wpa_printf(MSG_ERROR, "MSCS: Rule could not be programmed");
+		/* Once per station. The driver reports a flow again whenever a
+		 * packet of it arrives without a flow-table entry, so one line
+		 * per report filled the system log of a unit with an MSCS station
+		 * on the air. */
+		if (!sta->mscs_ctxt->flow_table_full) {
+			sta->mscs_ctxt->flow_table_full = 1;
+			wpa_printf(MSG_ERROR,
+				   "MSCS: Rule could not be programmed: flow table full for " MACSTR,
+				   MAC2STR(sta->addr));
+		}
 		return -EINVAL;
 	}
 

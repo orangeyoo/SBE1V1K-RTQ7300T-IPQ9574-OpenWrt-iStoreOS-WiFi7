@@ -1,0 +1,84 @@
+From: Orangeyoo <orangeyoo@wiro.local>
+Date: Sun, 6 Dec 2026 13:10:00 +0800
+Subject: [PATCH] net: phy: wire up led_polarity_set from DT active-low property
+
+QSDK14 patch 0738 added PHY_LED_ACTIVE_LOW and phy_driver->led_polarity_set
+to include/linux/phy.h so qca808x.c would compile, but omitted the caller
+in drivers/net/phy/phy_device.c (of_phy_led). As a result, qca808x_led_polarity_set
+was never invoked for DT "active-low" LEDs, leaving priv->led_polarity_mode
+at -1 so qca808x_config_init() forced QCA808X_LED_ACTIVE_HIGH (MMD7.0x901a
+bit 6 = 1, 0x46) — causing active-low 2.5G RJ45 LEDs (e.g. SBE1V1K port 1)
+to stay lit solid with no cable plugged in.
+
+Backport the of_phy_led() polarity parsing and led_polarity_set() call from
+upstream Linux, and have qca808x_config_init() re-apply the configured
+polarity across PHY soft resets.
+
+Signed-off-by: Orangeyoo <orangeyoo@wiro.local>
+---
+ drivers/net/phy/phy_device.c   | 16 ++++++++++++++++
+ drivers/net/phy/qcom/qca808x.c | 11 ++++++-----
+ 2 files changed, 22 insertions(+), 5 deletions(-)
+
+diff --git a/drivers/net/phy/phy_device.c b/drivers/net/phy/phy_device.c
+index 111111111111..222222222222 100644
+--- a/drivers/net/phy/phy_device.c
++++ b/drivers/net/phy/phy_device.c
+@@ -3207,6 +3207,7 @@ static int of_phy_led(struct phy_device *phydev,
+ 	struct led_init_data init_data = {};
+ 	struct led_classdev *cdev;
+ 	struct phy_led *phyled;
++	unsigned long modes = 0;
+ 	u32 index;
+ 	int err;
+ 
+@@ -3224,6 +3225,21 @@ static int of_phy_led(struct phy_device *phydev,
+ 		return -EINVAL;
+ 
+ 	phyled->index = index;
++
++	if (of_property_read_bool(led, "active-low"))
++		set_bit(PHY_LED_ACTIVE_LOW, &modes);
++	if (of_property_read_bool(led, "inactive-high-impedance"))
++		set_bit(PHY_LED_INACTIVE_HIGH_IMPEDANCE, &modes);
++
++	if (modes && !phydev->drv->led_polarity_set)
++		return -EINVAL;
++
++	if (phydev->drv->led_polarity_set) {
++		err = phydev->drv->led_polarity_set(phydev, index, modes);
++		if (err)
++			return err;
++	}
++
+ 	if (phydev->drv->led_brightness_set)
+ 		cdev->brightness_set_blocking = phy_led_set_brightness;
+ 	if (phydev->drv->led_blink_set)
+diff --git a/drivers/net/phy/qcom/qca808x.c b/drivers/net/phy/qcom/qca808x.c
+index 333333333333..444444444444 100644
+--- a/drivers/net/phy/qcom/qca808x.c
++++ b/drivers/net/phy/qcom/qca808x.c
+@@ -199,14 +199,15 @@ static int qca808x_config_init(struct phy_device *phydev)
+ 	struct qca808x_priv *priv = phydev->priv;
+ 	int ret;
+ 
+-	/* Default to LED Active High if active-low not in DT */
+-	if (priv->led_polarity_mode == -1) {
+-		ret = phy_set_bits_mmd(phydev, MDIO_MMD_AN,
+-				       QCA808X_MMD7_LED_POLARITY_CTRL,
+-				       QCA808X_LED_ACTIVE_HIGH);
+-		if (ret)
+-			return ret;
+-	}
++	/* Apply DT LED polarity (default Active High if not in DT).
++	 * Re-apply on every config_init so soft resets preserve active-low.
++	 */
++	ret = phy_modify_mmd(phydev, MDIO_MMD_AN,
++			     QCA808X_MMD7_LED_POLARITY_CTRL,
++			     QCA808X_LED_ACTIVE_HIGH,
++			     priv->led_polarity_mode == 1 ? 0 : QCA808X_LED_ACTIVE_HIGH);
++	if (ret)
++		return ret;
+ 
+ 	/* Active adc&vga on 802.3az for the link 1000M and 100M */
+ 	ret = phy_modify_mmd(phydev, MDIO_MMD_PCS, QCA808X_PHY_MMD3_ADDR_CLD_CTRL7,
