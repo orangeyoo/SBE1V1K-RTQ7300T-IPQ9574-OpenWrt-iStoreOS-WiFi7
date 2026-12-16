@@ -1,5 +1,5 @@
 #
-# Copyright (c) 2026 Orangeyoo <Orangeyoo@50848>
+# Copyright (c) 2026 Orangeyoo
 #
 # SPDX-License-Identifier: GPL-2.0
 #
@@ -29,7 +29,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=orangeyoo-quickstart
 PKG_VERSION:=1.0.0
-PKG_RELEASE:=1
+PKG_RELEASE:=2
 PKG_MAINTAINER:=Orangeyoo
 
 include $(INCLUDE_DIR)/package.mk

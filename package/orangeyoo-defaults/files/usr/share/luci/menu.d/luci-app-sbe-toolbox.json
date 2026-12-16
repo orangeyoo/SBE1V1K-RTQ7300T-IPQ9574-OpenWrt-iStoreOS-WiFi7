@@ -1,0 +1,35 @@
+{
+	"admin/system/emmc-health": {
+		"title": "eMMC 健康度",
+		"order": 56,
+		"action": {
+			"type": "view",
+			"path": "wiro/emmc"
+		},
+		"depends": {
+			"acl": [ "luci-app-sbe-toolbox" ]
+		}
+	},
+	"admin/network/mesh-wizard": {
+		"title": "6GHz Mesh 组网",
+		"order": 35,
+		"action": {
+			"type": "view",
+			"path": "wiro/mesh"
+		},
+		"depends": {
+			"acl": [ "luci-app-sbe-toolbox" ]
+		}
+	},
+	"admin/network/wifi-roaming": {
+		"title": "无线漫游配置",
+		"order": 36,
+		"action": {
+			"type": "view",
+			"path": "wiro/roaming"
+		},
+		"depends": {
+			"acl": [ "luci-app-sbe-toolbox" ]
+		}
+	}
+}

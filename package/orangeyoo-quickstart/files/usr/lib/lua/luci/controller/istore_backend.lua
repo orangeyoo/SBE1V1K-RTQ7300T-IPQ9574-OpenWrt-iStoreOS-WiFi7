@@ -292,6 +292,36 @@ function istore_backend()
   end
 
   local body_buffer = linesrc(true)
+  local enrich_qs = (num == 200) and string.find(pre_uri, "lanctrl/listDevices", 1, true) and nixio.fs.access("/usr/share/wiro/enrich_clients.uc", "x")
+  if enrich_qs then
+    local chunks = {}
+    local sink = ltn12.sink.table(chunks)
+    if chunked == 1 then
+      ltn12.pump.all(chunksource(sock, body_buffer), sink)
+    else
+      local body_source = ltn12.source.cat(ltn12.source.string(body_buffer), sock:blocksource())
+      ltn12.pump.all(body_source, sink)
+    end
+    sock:close()
+    local raw_body = table.concat(chunks)
+    local tmp_in = "/tmp/wiro_qs_in_" .. tostring(nixio.getpid()) .. ".json"
+    local wf = io.open(tmp_in, "w")
+    if wf then
+      wf:write(raw_body)
+      wf:close()
+      local p = io.popen("/usr/share/wiro/enrich_clients.uc --quickstart < " .. tmp_in .. " 2>/dev/null")
+      local enriched = p and p:read("*a") or nil
+      if p then p:close() end
+      os.remove(tmp_in)
+      if enriched and #enriched > 2 then
+        http.write(enriched)
+        return
+      end
+    end
+    http.write(raw_body)
+    return
+  end
+
   if chunked == 1 then
     ltn12.pump.all(chunksource(sock, body_buffer), http.write)
   else

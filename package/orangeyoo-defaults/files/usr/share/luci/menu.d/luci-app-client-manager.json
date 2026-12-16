@@ -1,0 +1,51 @@
+{
+	"admin/network/clientmanager": {
+		"title": "终端设备管理",
+		"order": 34,
+		"action": {
+			"type": "firstchild"
+		},
+		"depends": {
+			"acl": [ "luci-app-client-manager" ]
+		}
+	},
+	"admin/network/clientmanager/dashboard": {
+		"title": "设备总览",
+		"order": 1,
+		"action": {
+			"type": "view",
+			"path": "clientmanager/dashboard"
+		}
+	},
+	"admin/network/clientmanager/details": {
+		"order": 2,
+		"action": {
+			"type": "view",
+			"path": "clientmanager/details"
+		}
+	},
+	"admin/network/clientmanager/wifi": {
+		"title": "无线访问控制",
+		"order": 3,
+		"action": {
+			"type": "view",
+			"path": "clientmanager/wifi"
+		}
+	},
+	"admin/network/clientmanager/firewall": {
+		"title": "断网控制",
+		"order": 4,
+		"action": {
+			"type": "view",
+			"path": "clientmanager/firewall"
+		}
+	},
+	"admin/network/clientmanager/bandwidth": {
+		"title": "限速管理",
+		"order": 5,
+		"action": {
+			"type": "view",
+			"path": "clientmanager/bandwidth"
+		}
+	}
+}

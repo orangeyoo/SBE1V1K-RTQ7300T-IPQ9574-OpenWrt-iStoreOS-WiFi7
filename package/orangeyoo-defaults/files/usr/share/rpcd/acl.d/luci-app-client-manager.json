@@ -1,0 +1,17 @@
+{
+	"luci-app-client-manager": {
+		"description": "Grant access to Client Manager",
+		"read": {
+			"ubus": {
+				"luci.clientmanager": [ "*" ]
+			},
+			"uci": [ "clientmanager", "wireless", "firewall", "dhcp" ]
+		},
+		"write": {
+			"ubus": {
+				"luci.clientmanager": [ "*" ]
+			},
+			"uci": [ "clientmanager", "wireless", "firewall", "dhcp" ]
+		}
+	}
+}

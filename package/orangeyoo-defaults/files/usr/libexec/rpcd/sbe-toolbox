@@ -1,0 +1,635 @@
+#!/usr/bin/ucode
+'use strict';
+
+import { readfile, writefile, popen, access, stat } from 'fs';
+import { cursor } from 'uci';
+
+function trim(s) {
+	return s ? replace(s, /^\s+|\s+$/g, '') : '';
+}
+
+function read_sys(path) {
+	let c = readfile(path);
+	return c != null ? trim(c) : '';
+}
+
+function run_cmd(cmd) {
+	let p = popen(cmd, 'r');
+	if (!p) return '';
+	let out = p.read('all');
+	p.close();
+	return out || '';
+}
+
+function spawn_bg(cmd) {
+	system(`(${cmd}) </dev/null >/dev/null 2>&1 &`);
+}
+
+const VENDOR_MAP = {
+	'0x000000': 'Unknown',
+	'0x000011': 'Toshiba / Kioxia',
+	'0x000013': 'Micron',
+	'0x000015': 'Samsung',
+	'0x000045': 'SanDisk / Western Digital',
+	'0x000070': 'Kingston',
+	'0x000090': 'SK Hynix',
+	'0x0000d6': 'Foresee / Longsys',
+	'0x0000f4': 'Biwin',
+	'0x0000fe': 'Micron'
+};
+
+function decode_lifetime(hex_str) {
+	let v = hex(hex_str);
+	if (v == null || v <= 0) return { raw: hex_str, pct_max: -1, label: '未定义 / 不支持' };
+	if (v >= 1 && v <= 10) {
+		let lo = (v - 1) * 10;
+		let hi = v * 10;
+		return { raw: hex_str, pct_max: hi, label: `${lo}%–${hi}% 已磨损（剩余约 ${100 - hi}%–${100 - lo}%）` };
+	}
+	return { raw: hex_str, pct_max: 100, label: '已超过额定寿命 (>100%)' };
+}
+
+function decode_preeol(hex_str) {
+	let v = hex(hex_str);
+	if (v == 1) return { raw: hex_str, level: 'ok', label: '正常 (Normal)' };
+	if (v == 2) return { raw: hex_str, level: 'warn', label: '预警 (已消耗 >80% 备用块)' };
+	if (v == 3) return { raw: hex_str, level: 'crit', label: '紧急 (接近寿命上限)' };
+	return { raw: hex_str, level: 'unknown', label: '未定义' };
+}
+
+function get_emmc_health() {
+	let base = '/sys/block/mmcblk0/device';
+	let present = access(base + '/name');
+	if (!present) return { present: false };
+
+	let name = read_sys(base + '/name');
+	let manfid = read_sys(base + '/manfid');
+	let date = read_sys(base + '/date');
+	let serial = read_sys(base + '/serial');
+	let life_raw = read_sys(base + '/life_time');
+	let pre_eol_raw = read_sys(base + '/pre_eol_info');
+	let sectors = int(read_sys('/sys/block/mmcblk0/size'));
+	let total_gib = sectors > 0 ? sprintf('%.2f GiB', (sectors * 512.0) / (1024 * 1024 * 1024)) : 'N/A';
+
+	let parts = split(life_raw, /\s+/);
+	let lt_a = decode_lifetime(parts[0] || '0x00');
+	let lt_b = decode_lifetime(parts[1] || '0x00');
+	let pre_eol = decode_preeol(pre_eol_raw);
+
+	// Overlay disk usage
+	let df_out = trim(run_cmd('df -k /overlay 2>/dev/null | tail -n 1'));
+	let df_parts = split(df_out, /\s+/);
+	let ov_total_kb = int(df_parts[1] || 0);
+	let ov_used_kb = int(df_parts[2] || 0);
+	let ov_avail_kb = int(df_parts[3] || 0);
+	let ov_pct = trim(df_parts[4] || '0%');
+
+	let logd_running = trim(run_cmd('pidof logd >/dev/null 2>&1 && echo 1 || echo 0')) == '1';
+	let pstore_ok = access('/sys/fs/pstore') != null;
+
+	return {
+		present: true,
+		name: name,
+		manfid: manfid,
+		vendor: VENDOR_MAP[lc(manfid)] || ('厂商ID ' + manfid),
+		date: date,
+		serial: serial,
+		total_gib: total_gib,
+		pre_eol: pre_eol,
+		life_a: lt_a,
+		life_b: lt_b,
+		overlay: {
+			total_mb: int(ov_total_kb / 1024),
+			used_mb: int(ov_used_kb / 1024),
+			avail_mb: int(ov_avail_kb / 1024),
+			use_pct: ov_pct
+		},
+		protection: {
+			logd_ram_only: logd_running,
+			pstore_enabled: pstore_ok
+		}
+	};
+}
+
+function parse_iw_dev() {
+	let out = run_cmd('iw dev 2>/dev/null');
+	let ifaces = [];
+	let cur = null;
+	for (let line in split(out, '\n')) {
+		let m;
+		if ((m = match(line, /^\s*Interface\s+(\S+)/))) {
+			if (cur) push(ifaces, cur);
+			cur = { ifname: m[1], ssid: '', type: '', channel: '', width: '', freq: 0, mld: false };
+		} else if (cur) {
+			if ((m = match(line, /^\s*ssid\s+(.+)$/))) cur.ssid = trim(m[1]);
+			else if ((m = match(line, /^\s*type\s+(.+)$/))) cur.type = trim(m[1]);
+			else if ((m = match(line, /^\s*-\s*link ID/))) cur.mld = true;
+			else if ((m = match(line, /^\s*channel\s+(\d+)\s+\((\d+)\s+MHz\),\s*width:\s*([^,]+)/))) {
+				cur.channel = m[1];
+				cur.freq = int(m[2]);
+				cur.width = trim(m[3]);
+			}
+		}
+	}
+	if (cur) push(ifaces, cur);
+	return ifaces;
+}
+
+function parse_stations(ifname) {
+	let out = run_cmd(`iw dev ${ifname} station dump 2>/dev/null`);
+	let stas = [];
+	let cur = null;
+	for (let line in split(out, '\n')) {
+		let m;
+		if ((m = match(line, /^Station\s+([0-9a-fA-F:]{17})/))) {
+			if (cur) push(stas, cur);
+			cur = { mac: lc(m[1]), signal: 0, tx_rate: '', rx_rate: '', inactive_ms: 0, plink: '' };
+		} else if (cur) {
+			if ((m = match(line, /^\s*signal:\s*(-?\d+)/))) cur.signal = int(m[1]);
+			else if ((m = match(line, /^\s*tx bitrate:\s*(.+)$/))) cur.tx_rate = trim(m[1]);
+			else if ((m = match(line, /^\s*rx bitrate:\s*(.+)$/))) cur.rx_rate = trim(m[1]);
+			else if ((m = match(line, /^\s*inactive time:\s*(\d+)/))) cur.inactive_ms = int(m[1]);
+			else if ((m = match(line, /^\s*mesh plink:\s*(\S+)/))) cur.plink = trim(m[1]);
+		}
+	}
+	if (cur) push(stas, cur);
+	return stas;
+}
+
+function is_random_mac(mac) {
+	if (!mac || length(mac) < 2) return false;
+	let c = lc(substr(mac, 1, 1));
+	return (c == '2' || c == '3' || c == '6' || c == '7' || c == 'a' || c == 'b' || c == 'e' || c == 'f');
+}
+
+function mac_to_sec(mac) {
+	return 'd_' + lc(replace(mac, /[^0-9a-fA-F]/g, ''));
+}
+
+function get_device_aliases() {
+	let map = {};
+	if (!access('/etc/config/wiro_devices')) return map;
+	let c = cursor();
+	c.load('wiro_devices');
+	c.foreach('wiro_devices', 'device', (s) => {
+		if (s.mac) {
+			map[lc(s.mac)] = {
+				alias: trim(s.alias || ''),
+				note: trim(s.note || '')
+			};
+		}
+	});
+	return map;
+}
+
+function lookup_vendors(macs) {
+	let result = {};
+	let prefixes = {};
+	let need = [];
+	for (let m in macs) {
+		let ml = lc(m);
+		if (is_random_mac(ml)) {
+			result[ml] = '随机 MAC（手机隐私地址）';
+			continue;
+		}
+		let p = uc(replace(substr(ml, 0, 8), /:/g, ''));
+		if (length(p) == 6 && !prefixes[p]) {
+			prefixes[p] = true;
+			push(need, p);
+		}
+	}
+	if (length(need) > 0 && access('/usr/share/wiro/oui.txt')) {
+		let pat = join('|', need);
+		let out = run_cmd(`awk -F'\\t' '$1 ~ /^(${pat})$/ { print $1 "\\t" $2 }' /usr/share/wiro/oui.txt 2>/dev/null`);
+		let pmap = {};
+		for (let line in split(out, '\n')) {
+			let kv = split(line, '\t');
+			if (length(kv) >= 2) pmap[kv[0]] = trim(kv[1]);
+		}
+		for (let m in macs) {
+			let ml = lc(m);
+			if (result[ml]) continue;
+			let p = uc(replace(substr(ml, 0, 8), /:/g, ''));
+			if (pmap[p]) result[ml] = pmap[p];
+		}
+	}
+	return result;
+}
+
+function set_device_name(args) {
+	let mac = lc(trim(args.mac || ''));
+	let alias = trim(args.alias || '');
+	let note = trim(args.note || '');
+	if (!match(mac, /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/))
+		return { ok: false, error: '无效的 MAC 地址格式' };
+	if (!access('/etc/config/wiro_devices'))
+		writefile('/etc/config/wiro_devices', '');
+	let c = cursor();
+	c.load('wiro_devices');
+	let sec = mac_to_sec(mac);
+	if (length(alias) == 0 && length(note) == 0) {
+		c.delete('wiro_devices', sec);
+	} else {
+		c.set('wiro_devices', sec, 'device');
+		c.set('wiro_devices', sec, 'mac', mac);
+		c.set('wiro_devices', sec, 'alias', alias);
+		c.set('wiro_devices', sec, 'note', note);
+	}
+	c.commit('wiro_devices');
+	if (access('/usr/share/wiro/sync_leases.uc'))
+		spawn_bg('/usr/share/wiro/sync_leases.uc');
+	return { ok: true, mac: mac, alias: alias, note: note, message: alias ? `已将设备名称保存为「${alias}」` : '已清除自定义名称' };
+}
+
+function get_main_devices() {
+	let c = cursor();
+	c.load('dhcp');
+	c.load('network');
+	if (c.get('dhcp', 'lan', 'ignore') != '1') return {};
+	let gw = trim(c.get('network', 'lan', 'gateway') || '');
+	if (!match(gw, /^\d+\.\d+\.\d+\.\d+$/)) return {};
+
+	let cache = '/tmp/wiro_main_leases.json';
+	let st = stat(cache);
+	let now = time();
+	if (!st || (now - st.mtime) > 10) {
+		system(`uclient-fetch -q -T 2 -O ${cache}.tmp http://${gw}/cgi-bin/wiro-mesh-sync >/dev/null 2>&1 && mv -f ${cache}.tmp ${cache}`);
+	}
+	let raw = readfile(cache);
+	if (!raw) return {};
+	try {
+		let j = json(raw);
+		return (j && j.devices) ? j.devices : {};
+	} catch (e) {
+		return {};
+	}
+}
+
+function get_neigh_map() {
+	let map = {};
+	let main_devs = get_main_devices();
+	for (let mac, info in main_devs) {
+		map[lc(mac)] = { ip: info.ip || '', host: info.host || '', main_alias: info.alias || '', main_note: info.note || '' };
+	}
+	let out = run_cmd('ip -4 neigh show dev br-lan 2>/dev/null');
+	for (let line in split(out, '\n')) {
+		let m = match(line, /^(\d+\.\d+\.\d+\.\d+)\s+lladdr\s+([0-9a-fA-F:]{17})/);
+		if (m) {
+			let mac = lc(m[2]);
+			if (!map[mac]) map[mac] = { ip: m[1], host: '', main_alias: '', main_note: '' };
+			else if (!map[mac].ip) map[mac].ip = m[1];
+		}
+	}
+	let leases = readfile('/tmp/dhcp.leases');
+	if (leases) {
+		for (let line in split(leases, '\n')) {
+			let p = split(trim(line), /\s+/);
+			if (length(p) >= 4) {
+				let mac = lc(p[1]);
+				if (!map[mac]) map[mac] = { ip: p[2], host: '', main_alias: '', main_note: '' };
+				else if (!map[mac].ip) map[mac].ip = p[2];
+				if (p[3] && p[3] != '*') map[mac].host = p[3];
+			}
+		}
+	}
+	return map;
+}
+
+function get_mesh_status() {
+	let c = cursor();
+	c.load('wireless');
+	c.load('network');
+	c.load('dhcp');
+
+	let mesh_sec = null;
+	let mesh_cfg = { enabled: false, section: 'mesh6g', mesh_id: 'sbe1v1k-bh', has_key: false, channel: '37', htmode: 'EHT320', gate_announce: false };
+	c.foreach('wireless', 'wifi-iface', (s) => {
+		if (s.mode == 'mesh') {
+			mesh_sec = s['.name'];
+			mesh_cfg.section = mesh_sec;
+			mesh_cfg.enabled = (s.disabled != '1');
+			mesh_cfg.mesh_id = s.mesh_id || 'sbe1v1k-bh';
+			mesh_cfg.has_key = (s.key != null && length(s.key) > 0);
+			mesh_cfg.gate_announce = (s.mesh_gate_announcements == '1');
+		}
+	});
+	mesh_cfg.channel = c.get('wireless', 'radio0_band2', 'channel') || '37';
+	mesh_cfg.htmode = c.get('wireless', 'radio0_band2', 'htmode') || 'EHT320';
+
+	let lan_ip = c.get('network', 'lan', 'ipaddr') || '';
+	let lan_gw = c.get('network', 'lan', 'gateway') || '';
+	let dhcp_ignore = (c.get('dhcp', 'lan', 'ignore') == '1');
+
+	let role = 'standalone';
+	if (mesh_cfg.enabled) {
+		role = dhcp_ignore ? 'node' : 'main';
+	}
+
+	let ifaces = parse_iw_dev();
+	let mesh_if = null;
+	let peers = [];
+	for (let iface in ifaces) {
+		if (iface.type == 'mesh point') {
+			mesh_if = iface;
+			peers = parse_stations(iface.ifname);
+			break;
+		}
+	}
+
+	return {
+		role: role,
+		lan_ip: lan_ip,
+		lan_gw: lan_gw,
+		dhcp_disabled: dhcp_ignore,
+		config: mesh_cfg,
+		runtime: mesh_if,
+		peers: peers
+	};
+}
+
+function get_roaming_status() {
+	let c = cursor();
+	c.load('wireless');
+
+	let k = false, v = false, r = false, md = '4f57', rssi_thresh = 0, protect_2g = true;
+	let ap_count = 0;
+
+	c.foreach('wireless', 'wifi-iface', (s) => {
+		if (s.mode != 'ap' || s.disabled == '1') return;
+		let is_2g = (s.device == 'radio0_band0');
+		if (!is_2g) {
+			ap_count++;
+			if (s.ieee80211k == '1') k = true;
+			if (s.bss_transition == '1') v = true;
+			if (s.ieee80211r == '1') r = true;
+			if (s.mobility_domain) md = s.mobility_domain;
+			if (s.rssi_reject_assoc_rssi) rssi_thresh = int(s.rssi_reject_assoc_rssi);
+		} else {
+			if (s.ieee80211r == '1') protect_2g = false;
+		}
+	});
+
+	let ifaces = parse_iw_dev();
+	let neigh = get_neigh_map();
+	let aliases = get_device_aliases();
+	let clients = [];
+	let all_macs = [];
+	for (let iface in ifaces) {
+		if (iface.type != 'AP') continue;
+		let band = iface.freq >= 5900 ? '6GHz' : (iface.freq >= 5000 ? '5GHz' : '2.4GHz');
+		for (let st in parse_stations(iface.ifname)) {
+			let n = neigh[st.mac] || { ip: '', host: '', main_alias: '', main_note: '' };
+			let a = aliases[st.mac] || { alias: '', note: '' };
+			let eff_alias = a.alias || n.main_alias || '';
+			let eff_note = a.note || n.main_note || '';
+			push(all_macs, st.mac);
+			push(clients, {
+				ifname: iface.ifname,
+				ssid: iface.ssid,
+				band: band,
+				width: iface.width,
+				mld: iface.mld,
+				mac: st.mac,
+				ip: n.ip,
+				host: n.host,
+				alias: eff_alias,
+				note: eff_note,
+				vendor: '',
+				is_random_mac: is_random_mac(st.mac),
+				signal: st.signal,
+				tx_rate: st.tx_rate,
+				rx_rate: st.rx_rate,
+				inactive_ms: st.inactive_ms
+			});
+		}
+	}
+	let vendors = lookup_vendors(all_macs);
+	for (let cl in clients) {
+		cl.vendor = vendors[cl.mac] || '';
+		cl.display_name = cl.alias || cl.host || cl.vendor || cl.mac;
+	}
+
+	return {
+		config: {
+			ieee80211k: k,
+			ieee80211v: v,
+			ieee80211r: r,
+			mobility_domain: md,
+			rssi_threshold: rssi_thresh,
+			protect_2g_iot: protect_2g
+		},
+		ap_count: ap_count,
+		clients: clients
+	};
+}
+
+function apply_mesh(args) {
+	let role = args.role || 'standalone';
+	let mesh_id = trim(args.mesh_id || 'sbe1v1k-bh');
+	let mesh_key = args.mesh_key || '';
+	let channel = '' + (args.channel || '37');
+	let htmode = args.htmode || 'EHT320';
+	let node_ip = trim(args.node_ip || '');
+	let main_gw = trim(args.main_gw || '');
+	let node_slot = int(args.node_slot || 1);
+
+	if (role != 'standalone' && length(mesh_id) < 2)
+		return { ok: false, error: 'Mesh ID 至少需要 2 个字符' };
+
+	let c = cursor();
+	c.load('wireless');
+
+	let mesh_sec = null;
+	c.foreach('wireless', 'wifi-iface', (s) => {
+		if (s.mode == 'mesh') mesh_sec = s['.name'];
+	});
+	if (!mesh_sec) {
+		mesh_sec = 'mesh6g';
+		c.set('wireless', mesh_sec, 'wifi-iface');
+	}
+
+	if (role == 'standalone') {
+		c.set('wireless', mesh_sec, 'disabled', '1');
+		c.commit('wireless');
+		spawn_bg('sleep 1; wifi reload');
+		return { ok: true, message: '已切换为单机模式（6GHz Mesh 已停用），无线正在重载' };
+	}
+
+	// Ensure 6G radio is EHT320/EHT160 on chosen channel
+	c.set('wireless', 'radio0_band2', 'channel', channel);
+	c.set('wireless', 'radio0_band2', 'htmode', htmode);
+	c.set('wireless', 'radio0_band2', 'disabled', '0');
+
+	c.set('wireless', mesh_sec, 'device', 'radio0_band2');
+	c.set('wireless', mesh_sec, 'network', 'lan');
+	c.set('wireless', mesh_sec, 'mode', 'mesh');
+	c.set('wireless', mesh_sec, 'mesh_id', mesh_id);
+	c.set('wireless', mesh_sec, 'encryption', 'sae');
+	if (length(mesh_key) >= 8) {
+		c.set('wireless', mesh_sec, 'key', mesh_key);
+	} else {
+		let cur_key = c.get('wireless', mesh_sec, 'key');
+		if (!cur_key || length(cur_key) < 8)
+			return { ok: false, error: '首次启用 Mesh 需设置至少 8 位密码' };
+	}
+	c.set('wireless', mesh_sec, 'mesh_fwding', '1');
+	c.set('wireless', mesh_sec, 'mesh_rssi_threshold', '0');
+	c.set('wireless', mesh_sec, 'disabled', '0');
+
+	if (role == 'main') {
+		c.set('wireless', mesh_sec, 'mesh_gate_announcements', '1');
+		c.commit('wireless');
+		spawn_bg('sleep 1; wifi reload; /etc/init.d/sbe-mesh-accel restart');
+		return { ok: true, message: '已应用 6GHz Mesh 主节点配置，无线与加速规则正在重载' };
+	}
+
+	// Node mode
+	c.set('wireless', mesh_sec, 'mesh_gate_announcements', '0');
+	// Stagger 2.4G and 5G channels to avoid co-channel interference with main (ch1 / ch36)
+	let ch2g = (node_slot == 2) ? '11' : '6';
+	c.set('wireless', 'radio0_band0', 'channel', ch2g);
+	c.set('wireless', 'radio0_band1', 'channel', '149');
+	c.commit('wireless');
+
+	let net_changed = false;
+	c.load('dhcp');
+	c.set('dhcp', 'lan', 'ignore', '1');
+	c.set('dhcp', 'lan', 'dhcpv6', 'disabled');
+	c.set('dhcp', 'lan', 'ra', 'disabled');
+	c.commit('dhcp');
+
+	if (length(node_ip) > 0 && length(main_gw) > 0) {
+		c.load('network');
+		let old_ip = c.get('network', 'lan', 'ipaddr') || '';
+		c.set('network', 'lan', 'ipaddr', node_ip);
+		c.set('network', 'lan', 'gateway', main_gw);
+		c.set('network', 'lan', 'dns', main_gw);
+		c.commit('network');
+		if (old_ip != node_ip) net_changed = true;
+	}
+
+	if (net_changed) {
+		spawn_bg('sleep 1; /etc/init.d/dnsmasq restart; /etc/init.d/odhcpd restart; /etc/init.d/network reload; wifi reload; /etc/init.d/sbe-mesh-accel restart');
+		return { ok: true, message: `已应用 Mesh 子节点配置并修改 IP 为 ${node_ip}，请稍后通过新地址访问` };
+	} else {
+		spawn_bg('sleep 1; /etc/init.d/dnsmasq restart; /etc/init.d/odhcpd restart; wifi reload; /etc/init.d/sbe-mesh-accel restart');
+		return { ok: true, message: '已应用 6GHz Mesh 子节点配置（已关闭子节点 DHCP 并错开 2.4G/5G 信道），无线正在重载' };
+	}
+}
+
+function apply_roaming(args) {
+	let k = args.ieee80211k ? '1' : '0';
+	let v = args.ieee80211v ? '1' : '0';
+	let r = args.ieee80211r ? '1' : '0';
+	let md = trim(args.mobility_domain || '4f57');
+	let rssi = int(args.rssi_threshold || 0);
+	let protect_2g = (args.protect_2g_iot != false);
+
+	if (r == '1' && !match(md, /^[0-9a-fA-F]{4}$/))
+		return { ok: false, error: '漫游域 (Mobility Domain) 必须是 4 位十六进制字符，例如 4f57' };
+
+	let c = cursor();
+	c.load('wireless');
+	let updated = 0;
+
+	c.foreach('wireless', 'wifi-iface', (s) => {
+		if (s.mode != 'ap') return;
+		let name = s['.name'];
+		let is_2g = (s.device == 'radio0_band0');
+
+		c.set('wireless', name, 'ieee80211k', k);
+		c.set('wireless', name, 'bss_transition', v);
+		if (v == '1') {
+			c.set('wireless', name, 'wnm_sleep_mode', '1');
+		} else {
+			c.delete('wireless', name, 'wnm_sleep_mode');
+		}
+
+		if (r == '1' && !(is_2g && protect_2g)) {
+			c.set('wireless', name, 'ieee80211r', '1');
+			c.set('wireless', name, 'mobility_domain', lc(md));
+			c.set('wireless', name, 'ft_over_ds', '0');
+			c.set('wireless', name, 'ft_psk_generate_local', '1');
+		} else {
+			c.set('wireless', name, 'ieee80211r', '0');
+			c.delete('wireless', name, 'mobility_domain');
+			c.delete('wireless', name, 'ft_over_ds');
+			c.delete('wireless', name, 'ft_psk_generate_local');
+		}
+
+		if (rssi < 0 && !(is_2g && protect_2g)) {
+			c.set('wireless', name, 'rssi_reject_assoc_rssi', '' + rssi);
+			c.set('wireless', name, 'disassoc_low_ack', '1');
+		} else {
+			c.delete('wireless', name, 'rssi_reject_assoc_rssi');
+		}
+		updated++;
+	});
+
+	c.commit('wireless');
+	spawn_bg('sleep 1; wifi reload');
+	return { ok: true, updated: updated, message: `已更新 ${updated} 个 AP 接口的漫游参数，无线正在平滑重载` };
+}
+
+const methods = {
+	status: {
+		call: () => ({
+			emmc: get_emmc_health(),
+			mesh: get_mesh_status(),
+			roaming: get_roaming_status()
+		})
+	},
+	apply_mesh: {
+		args: {
+			role: 'string',
+			mesh_id: 'string',
+			mesh_key: 'string',
+			channel: 'string',
+			htmode: 'string',
+			node_ip: 'string',
+			main_gw: 'string',
+			node_slot: 1
+		},
+		call: (req) => apply_mesh(req.args)
+	},
+	apply_roaming: {
+		args: {
+			ieee80211k: true,
+			ieee80211v: true,
+			ieee80211r: false,
+			mobility_domain: 'string',
+			rssi_threshold: 0,
+			protect_2g_iot: true
+		},
+		call: (req) => apply_roaming(req.args)
+	},
+	set_device_name: {
+		args: {
+			mac: 'string',
+			alias: 'string',
+			note: 'string'
+		},
+		call: (req) => set_device_name(req.args)
+	}
+};
+
+if (ARGV[0] == 'list') {
+	let schema = {};
+	for (let k, v in methods) {
+		schema[k] = v.args || {};
+	}
+	print(sprintf('%J\n', schema));
+} else if (ARGV[0] == 'call') {
+	let m = methods[ARGV[1]];
+	if (!m) {
+		print('{"error":"unknown method"}\n');
+		exit(1);
+	}
+	let raw = readfile('/dev/stdin');
+	let args = {};
+	if (raw && length(trim(raw)) > 0) {
+		try { args = json(raw); } catch (e) {}
+	}
+	let res = m.call({ args: args });
+	print(sprintf('%J\n', res));
+}

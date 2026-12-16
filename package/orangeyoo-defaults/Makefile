@@ -1,12 +1,12 @@
 include $(TOPDIR)/rules.mk
 PKG_NAME:=orangeyoo-defaults
 PKG_VERSION:=1.0
-PKG_RELEASE:=20
+PKG_RELEASE:=21
 include $(INCLUDE_DIR)/package.mk
 define Package/orangeyoo-defaults
   SECTION:=base
   CATEGORY:=Base system
-  TITLE:=Orangeyoo 2.0 factory defaults (LAN 30.1 + per-unit wireless layout)
+  TITLE:=Orangeyoo 2.0 factory defaults (LAN 30.1 + per-unit wireless layout + Wiro UI suite)
   # 99-z-overlay-selfheal formats the overlay partition with mkfs.ext4
   DEPENDS:=+e2fsprogs
   PKGARCH:=all
@@ -18,6 +18,21 @@ endef
 define Package/orangeyoo-defaults/install
 	$(INSTALL_DIR) $(1)/www/luci-static
 	$(CP) ./files/www/luci-static/. $(1)/www/luci-static/
+	$(INSTALL_DIR) $(1)/www/cgi-bin
+	$(INSTALL_BIN) ./files/www/cgi-bin/wiro-mesh-sync $(1)/www/cgi-bin/
+	$(INSTALL_DIR) $(1)/usr/libexec/rpcd
+	$(INSTALL_BIN) ./files/usr/libexec/rpcd/sbe-toolbox $(1)/usr/libexec/rpcd/
+	$(INSTALL_BIN) ./files/usr/libexec/rpcd/luci.clientmanager $(1)/usr/libexec/rpcd/
+	$(INSTALL_DIR) $(1)/usr/share/rpcd/acl.d
+	$(INSTALL_DATA) ./files/usr/share/rpcd/acl.d/luci-app-sbe-toolbox.json $(1)/usr/share/rpcd/acl.d/
+	$(INSTALL_DATA) ./files/usr/share/rpcd/acl.d/luci-app-client-manager.json $(1)/usr/share/rpcd/acl.d/
+	$(INSTALL_DIR) $(1)/usr/share/luci/menu.d
+	$(INSTALL_DATA) ./files/usr/share/luci/menu.d/luci-app-sbe-toolbox.json $(1)/usr/share/luci/menu.d/
+	$(INSTALL_DATA) ./files/usr/share/luci/menu.d/luci-app-client-manager.json $(1)/usr/share/luci/menu.d/
+	$(INSTALL_DIR) $(1)/usr/share/wiro
+	$(INSTALL_DATA) ./files/usr/share/wiro/oui.txt $(1)/usr/share/wiro/
+	$(INSTALL_BIN) ./files/usr/share/wiro/enrich_clients.uc $(1)/usr/share/wiro/
+	$(INSTALL_BIN) ./files/usr/share/wiro/sync_leases.uc $(1)/usr/share/wiro/
 	$(INSTALL_DIR) $(1)/etc/init.d
 	$(INSTALL_DIR) $(1)/usr/sbin
 	$(INSTALL_BIN) ./files/etc/init.d/factory-wireless $(1)/etc/init.d/

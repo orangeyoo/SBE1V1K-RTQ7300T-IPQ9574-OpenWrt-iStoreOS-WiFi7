@@ -1,0 +1,15 @@
+{
+	"luci-app-sbe-toolbox": {
+		"description": "Grant ubus access for Wiro SBE1V1K Toolbox (eMMC health, 6GHz Mesh wizard, 802.11k/v/r roaming, device naming)",
+		"read": {
+			"ubus": {
+				"sbe-toolbox": [ "status" ]
+			}
+		},
+		"write": {
+			"ubus": {
+				"sbe-toolbox": [ "apply_mesh", "apply_roaming", "set_device_name" ]
+			}
+		}
+	}
+}

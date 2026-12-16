@@ -1,0 +1,74 @@
+#!/usr/bin/ucode
+'use strict';
+
+import { readfile, access } from 'fs';
+import { cursor } from 'uci';
+
+function trim(s) {
+	return s ? replace(s, /^\s+|\s+$/g, '') : '';
+}
+
+// Allow only RFC1918 / loopback LAN peers
+let remote = getenv('REMOTE_ADDR') || '';
+if (remote != '' && !match(remote, /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.|::1$|fc|fd|fe80:)/)) {
+	print("Status: 403 Forbidden\r\nContent-Type: application/json\r\n\r\n{\"error\":\"LAN only\"}\n");
+	exit(0);
+}
+
+let map = {};
+
+let leases = readfile('/tmp/dhcp.leases');
+if (leases) {
+	for (let line in split(leases, '\n')) {
+		let p = split(trim(line), /\s+/);
+		if (length(p) >= 4) {
+			let mac = lc(p[1]);
+			let ip = p[2] || '';
+			let host = (p[3] && p[3] != '*') ? p[3] : '';
+			map[mac] = { ip: ip, host: host, alias: '', note: '' };
+		}
+	}
+}
+
+let arp = readfile('/proc/net/arp');
+if (arp) {
+	let lines = split(arp, '\n');
+	for (let i = 1; i < length(lines); i++) {
+		let p = split(trim(lines[i]), /\s+/);
+		if (length(p) >= 4 && p[2] != '0x0' && p[3] != '00:00:00:00:00:00') {
+			let mac = lc(p[3]);
+			if (!map[mac]) map[mac] = { ip: p[0], host: '', alias: '', note: '' };
+			else if (!map[mac].ip) map[mac].ip = p[0];
+		}
+	}
+}
+
+// Include static dhcp host entries
+let c = cursor();
+c.load('dhcp');
+c.foreach('dhcp', 'host', (s) => {
+	if (!s.mac) return;
+	let macs = (type(s.mac) == 'array') ? s.mac : split(s.mac, /\s+/);
+	for (let m in macs) {
+		let mac = lc(trim(m));
+		if (length(mac) != 17) continue;
+		if (!map[mac]) map[mac] = { ip: '', host: '', alias: '', note: '' };
+		if (s.ip && !map[mac].ip) map[mac].ip = s.ip;
+		if (s.name && !map[mac].host) map[mac].host = s.name;
+	}
+});
+
+// Include custom aliases from wiro_devices
+if (access('/etc/config/wiro_devices')) {
+	c.load('wiro_devices');
+	c.foreach('wiro_devices', 'device', (s) => {
+		if (!s.mac) return;
+		let mac = lc(trim(s.mac));
+		if (!map[mac]) map[mac] = { ip: '', host: '', alias: '', note: '' };
+		if (s.alias) map[mac].alias = trim(s.alias);
+		if (s.note) map[mac].note = trim(s.note);
+	});
+}
+
+print("Content-Type: application/json; charset=utf-8\r\nCache-Control: no-store\r\n\r\n");
+print(sprintf('%J\n', { devices: map }));
