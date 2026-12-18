@@ -1,0 +1,8 @@
+config qos 'global'
+	option enabled '0'
+	option up_mbps '100'
+	option shape_pct '92'
+	option small_pkt_prio '1'
+	option game_udp_prio '1'
+	option wmm_dscp '1'
+	option overhead '44'

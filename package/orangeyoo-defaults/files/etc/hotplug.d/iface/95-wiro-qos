@@ -1,0 +1,4 @@
+#!/bin/sh
+[ "$ACTION" = "ifup" ] && [ "$INTERFACE" = "wan" ] && {
+	[ -x /etc/init.d/wiro-qos ] && /etc/init.d/wiro-qos restart >/dev/null 2>&1 &
+}

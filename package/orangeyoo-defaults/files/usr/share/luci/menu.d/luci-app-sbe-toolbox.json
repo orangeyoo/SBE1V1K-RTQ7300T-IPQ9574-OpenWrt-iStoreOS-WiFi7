@@ -7,7 +7,9 @@
 			"path": "wiro/emmc"
 		},
 		"depends": {
-			"acl": [ "luci-app-sbe-toolbox" ]
+			"acl": [
+				"luci-app-sbe-toolbox"
+			]
 		}
 	},
 	"admin/network/mesh-wizard": {
@@ -18,7 +20,9 @@
 			"path": "wiro/mesh"
 		},
 		"depends": {
-			"acl": [ "luci-app-sbe-toolbox" ]
+			"acl": [
+				"luci-app-sbe-toolbox"
+			]
 		}
 	},
 	"admin/network/wifi-roaming": {
@@ -29,7 +33,22 @@
 			"path": "wiro/roaming"
 		},
 		"depends": {
-			"acl": [ "luci-app-sbe-toolbox" ]
+			"acl": [
+				"luci-app-sbe-toolbox"
+			]
+		}
+	},
+	"admin/network/game-qos": {
+		"title": "游戏低延迟",
+		"order": 37,
+		"action": {
+			"type": "view",
+			"path": "wiro/qos"
+		},
+		"depends": {
+			"acl": [
+				"luci-app-sbe-toolbox"
+			]
 		}
 	}
 }

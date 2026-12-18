@@ -1,0 +1,129 @@
+#!/bin/sh /etc/rc.common
+
+START=96
+STOP=10
+
+USE_PROCD=0
+
+get_wan_devs() {
+	WAN_DEV=""
+	WAN_L3=""
+	local st
+	st=$(ubus call network.interface.wan status 2>/dev/null)
+	if [ -n "$st" ]; then
+		WAN_DEV=$(echo "$st" | jsonfilter -e '@.device' 2>/dev/null)
+		WAN_L3=$(echo "$st" | jsonfilter -e '@.l3_device' 2>/dev/null)
+	fi
+	[ -z "$WAN_DEV" ] && WAN_DEV=$(uci -q get network.wan.device)
+	[ -z "$WAN_DEV" ] && WAN_DEV="eth1"
+	[ -z "$WAN_L3" ] && WAN_L3="$WAN_DEV"
+}
+
+clear_qos() {
+	get_wan_devs
+	nft delete table inet wiro_qos 2>/dev/null || true
+	[ -x /usr/sbin/wiro-ppe-qos ] && /usr/sbin/wiro-ppe-qos clear "$WAN_DEV" >/dev/null 2>&1 || true
+}
+
+apply_qos() {
+	local enabled up_mbps shape_pct small_pkt game_udp wmm_dscp overhead eff_mbps
+	config_load wiro_qos
+	config_get_bool enabled global enabled 0
+	if [ "$enabled" != "1" ]; then
+		clear_qos
+		return 0
+	fi
+
+	config_get up_mbps global up_mbps 100
+	config_get shape_pct global shape_pct 92
+	config_get_bool small_pkt global small_pkt_prio 1
+	config_get_bool game_udp global game_udp_prio 1
+	config_get_bool wmm_dscp global wmm_dscp 1
+	config_get overhead global overhead 44
+
+	[ "$up_mbps" -lt 2 ] 2>/dev/null && up_mbps=2
+	[ "$up_mbps" -gt 2500 ] 2>/dev/null && up_mbps=2500
+	[ "$shape_pct" -lt 50 ] 2>/dev/null && shape_pct=50
+	[ "$shape_pct" -gt 100 ] 2>/dev/null && shape_pct=100
+
+	eff_mbps=$(( up_mbps * shape_pct / 100 ))
+	[ "$eff_mbps" -lt 1 ] && eff_mbps=1
+
+	get_wan_devs
+	if [ ! -d "/sys/class/net/$WAN_DEV" ]; then
+		logger -t wiro-qos "WAN device $WAN_DEV not ready, skip"
+		return 1
+	fi
+
+	# 1. Program Qualcomm IPQ9574 PPE hardware queues (1:10 Game VIP prio 0, 1:20 Default prio 1)
+	if [ -x /usr/sbin/wiro-ppe-qos ]; then
+		/usr/sbin/wiro-ppe-qos apply "$WAN_DEV" "$eff_mbps" "$overhead" >/dev/null 2>&1 || {
+			logger -t wiro-qos "Failed to apply PPE hardware qdisc on $WAN_DEV"
+			return 1
+		}
+	fi
+
+	# 2. Ensure ECM DSCP/priority classifier is enabled so skb->priority (qos_tag) programs PPE HW queue
+	[ -w /sys/kernel/debug/ecm/ecm_classifier_dscp/enabled ] && \
+		echo 1 > /sys/kernel/debug/ecm/ecm_classifier_dscp/enabled 2>/dev/null || true
+
+	# 3. Build isolated nftables table 'inet wiro_qos' (never touches fw4 or OpenClash tables)
+	local nft_file="/tmp/wiro_qos.nft"
+	local wan_oif="\"$WAN_DEV\""
+	[ "$WAN_L3" != "$WAN_DEV" ] && wan_oif="\"$WAN_DEV\", \"$WAN_L3\""
+
+	{
+		echo "table inet wiro_qos {"
+		echo "  chain prerouting {"
+		echo "    type filter hook prerouting priority mangle - 5; policy accept;"
+		for mac in $(uci -q get wiro_qos.global.vip_mac); do
+			case "$mac" in
+				??:??:??:??:??:??)
+					echo "    ether saddr $mac ct mark set ct mark | 0x80000000"
+					echo "    ether daddr $mac ct mark set ct mark | 0x80000000"
+					;;
+			esac
+		done
+		echo "  }"
+		echo "  chain postrouting {"
+		echo "    type filter hook postrouting priority mangle + 5; policy accept;"
+		# VIP devices: top PPE HW queue + optional WMM EF DSCP (works even through OpenClash!)
+		if [ "$wmm_dscp" = "1" ]; then
+			echo "    ct mark & 0x80000000 != 0 meta priority set 1:10 ip dscp set ef"
+			echo "    ct mark & 0x80000000 != 0 meta priority set 1:10 ip6 dscp set ef"
+		else
+			echo "    ct mark & 0x80000000 != 0 meta priority set 1:10"
+		fi
+		# Small latency-sensitive packets (game ticks, TCP ACKs, DNS, voice)
+		if [ "$small_pkt" = "1" ]; then
+			echo "    oifname { $wan_oif } meta length <= 256 meta priority set 1:10"
+		fi
+		# Common gaming / voice UDP + ICMP
+		if [ "$game_udp" = "1" ]; then
+			echo "    oifname { $wan_oif } ip protocol icmp meta priority set 1:10"
+			echo "    oifname { $wan_oif } ip6 nexthdr ipv6-icmp meta priority set 1:10"
+			echo "    oifname { $wan_oif } udp dport { 53, 3074, 3478-3479, 5000-5500, 7000-9000, 10000-10100, 17500, 27000-27050 } meta priority set 1:10"
+			echo "    oifname { $wan_oif } udp sport { 53, 3074, 3478-3479, 5000-5500, 7000-9000, 10000-10100, 17500, 27000-27050 } meta priority set 1:10"
+		fi
+		echo "  }"
+		echo "}"
+	} > "$nft_file"
+
+	nft delete table inet wiro_qos 2>/dev/null || true
+	nft -f "$nft_file" 2>/dev/null || logger -t wiro-qos "nft load failed"
+	rm -f "$nft_file"
+	logger -t wiro-qos "PPE HW QoS active on $WAN_DEV (${eff_mbps}Mbps, prio0=1:10, default=1:20)"
+}
+
+start() {
+	apply_qos
+}
+
+stop() {
+	clear_qos
+}
+
+restart() {
+	clear_qos
+	apply_qos
+}
