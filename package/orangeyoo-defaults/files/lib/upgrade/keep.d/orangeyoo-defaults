@@ -3,3 +3,4 @@
 /etc/sbe-tcp-cubic-v1
 /etc/config/wiro_devices
 /etc/config/wiro_qos
+/etc/sbe-5g-chanlist-v1

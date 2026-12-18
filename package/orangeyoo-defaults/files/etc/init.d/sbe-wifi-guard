@@ -16,6 +16,12 @@ sync_companions() {
 		uci set wireless.default_radio0_band0.encryption='psk2'
 		changed=1
 	fi
+	# Prevent 5GHz DFS radar events under US regdomain from jumping into UNII-2e (100-144)
+	local ch5=$(uci -q get wireless.radio0_band1.channels)
+	if [ -z "$ch5" ] || [ "$ch5" = "36-165" ]; then
+		uci set wireless.radio0_band1.channels='36-64 149-165'
+		changed=1
+	fi
 	for b in 0 1; do
 		o=default_radio0_band$b
 		w=owe_radio0_band$b

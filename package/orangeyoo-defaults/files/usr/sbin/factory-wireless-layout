@@ -71,6 +71,23 @@ if [ ! -e $MIG ]; then
   fi
 fi
 
+# One-time 5GHz DFS channel whitelist migration (Wiro 2.1):
+# Under country=US with EHT160, hostapd defaults to chanlist=36-165; if radar
+# hits DFS channels 52-64, hostapd jumps to 100-128 (UNII-2e), which mainland
+# China (CN) phones/IoT devices do not scan. Restrict to 36-64 149-165 while
+# keeping country=US so 6GHz 320MHz remains unaffected.
+MIG5G=/etc/sbe-5g-chanlist-v1
+if [ ! -e $MIG5G ]; then
+  cur_ch=$(uci -q get wireless.radio0_band1.channels)
+  if [ -z "$cur_ch" ] || [ "$cur_ch" = "36-165" ]; then
+    uci set wireless.radio0_band1.channels='36-64 149-165'
+    uci commit wireless
+    /sbin/wifi reload >/dev/null 2>&1
+    logger -t factory-wireless "migrated: 5G chanlist locked to 36-64 149-165 (blocked UNII-2e 100-144)"
+  fi
+  touch $MIG5G
+fi
+
 # Factory layout once per install. Up to 1.0-rc5 it was re-applied on every
 # boot whenever the 2.4G SSID did not match iStoreOS_<mac>_*, so any SSID
 # the user set was reverted at the next reboot.
@@ -113,6 +130,7 @@ uci -q delete wireless.owe_radio0_band1
 owe_pair 0
 owe_pair 1
 touch /etc/sbe-wifi-width-v2
+touch /etc/sbe-5g-chanlist-v1
 touch $DONE
 uci commit wireless
 
