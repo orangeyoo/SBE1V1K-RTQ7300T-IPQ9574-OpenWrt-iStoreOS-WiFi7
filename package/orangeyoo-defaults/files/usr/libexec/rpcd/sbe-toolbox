@@ -614,45 +614,46 @@ function get_qos_status() {
 		}
 	}
 
-	// Load online devices with Chinese names for VIP picker
-	let devices = [];
-	let seen = {};
-	let enrich_raw = run_cmd('/usr/share/wiro/enrich_clients.uc 2>/dev/null');
-	if (enrich_raw) {
-		try {
-			let arr = json(enrich_raw);
-			if (type(arr) == 'array') {
-				for (let d in arr) {
-					let mac = uc(d.mac || '');
-					if (!mac || seen[mac]) continue;
-					seen[mac] = true;
-					push(devices, {
-						mac: mac,
-						ip: d.ip || '',
-						host: d.host || '',
-						alias: d.alias || '',
-						vendor: d.vendor || '',
-						display_name: d.display_name || d.alias || d.host || d.vendor || mac
-					});
-				}
-			}
-		} catch (e) {}
-	}
-	if (length(devices) == 0) {
-		let leases = readfile('/tmp/dhcp.leases') || '';
-		for (let line in split(leases, '\n')) {
-			let p = split(trim(line), /\s+/);
-			if (length(p) >= 4) {
-				let mac = uc(p[1]);
-				if (!seen[mac]) {
-					seen[mac] = true;
-					let host = (p[3] && p[3] != '*') ? p[3] : '';
-					let key = 'd_' + replace(lc(mac), /:/g, '');
-					let alias = c.get('wiro_devices', key, 'alias') || '';
-					push(devices, { mac: mac, ip: p[2], host: host, alias: alias, display_name: alias || host || mac });
-				}
-			}
+	// Load online devices with custom Chinese names + 40k OUI vendor brands
+	let aliases = get_device_aliases();
+	let dev_map = {};
+	let leases = readfile('/tmp/dhcp.leases') || '';
+	for (let line in split(leases, '\n')) {
+		let p = split(trim(line), /\s+/);
+		if (length(p) >= 4) {
+			let ml = lc(p[1]);
+			let host = (p[3] && p[3] != '*') ? p[3] : '';
+			dev_map[ml] = { mac: uc(ml), ip: p[2], host: host };
 		}
+	}
+	let arp = readfile('/proc/net/arp') || '';
+	for (let line in split(arp, '\n')) {
+		let p = split(trim(line), /\s+/);
+		if (length(p) >= 6 && p[2] != '0x0' && match(p[3], /^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$/) && p[3] != '00:00:00:00:00:00') {
+			let ml = lc(p[3]);
+			if (!dev_map[ml]) dev_map[ml] = { mac: uc(ml), ip: p[0], host: '' };
+			else if (!dev_map[ml].ip) dev_map[ml].ip = p[0];
+		}
+	}
+	let macs = keys(dev_map);
+	let vendors = lookup_vendors(macs);
+	let devices = [];
+	for (let ml in macs) {
+		let d = dev_map[ml];
+		let a = aliases[ml] || {};
+		let alias = a.alias || '';
+		let vendor = vendors[ml] || '';
+		let is_rand = is_random_mac(ml);
+		let display = alias || d.host || vendor || d.mac;
+		push(devices, {
+			mac: d.mac,
+			ip: d.ip || '',
+			host: d.host || '',
+			alias: alias,
+			vendor: vendor,
+			is_random_mac: is_rand,
+			display_name: display
+		});
 	}
 
 	return {

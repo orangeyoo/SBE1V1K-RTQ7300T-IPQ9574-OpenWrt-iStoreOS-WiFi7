@@ -43,7 +43,7 @@
 		"order": 37,
 		"action": {
 			"type": "view",
-			"path": "wiro/qos"
+			"path": "wiro/gameqos2"
 		},
 		"depends": {
 			"acl": [
