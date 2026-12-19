@@ -71,11 +71,11 @@ SBE1V1K 原厂系统锁得很死，常规刷 OpenWrt 要拆壳、焊/夹 TTL、�
 |---|---|
 | <img src="docs/images/autoflash-reset.png" width="400" alt="按 Reset 提示"> | <img src="docs/images/autoflash-writing.png" width="400" alt="自动写入固件"> |
 
-### 购买与会员
+### 赞助开发与会员权益
 
-- **[点这里购买刷机密钥](https://wzyp.cn/shop/155QK568)**：一个密钥绑定一台设备，可以在这台设备上刷 **2 次**，中途失败的不计次数
-- 购买后加入**会员群 1061612207**：刷机答疑、后续固件更新优先获取
-- 为什么收费：帮你省下拆机、接线、调试的时间；收入用于继续优化这个固件——Wi-Fi 7 和 NSS 硬件加速的移植调试烧掉了大量 AI 算力费用
+- **[点这里赞助开发并获取一键刷机密钥](https://wzyp.cn/shop/155QK568)**：一个密钥绑定一台设备，可以在这台设备上刷 **2 次**，中途失败不计次数
+- 赞助后加入**会员群 1061612207**：作者与群友**及时解答刷机与使用问题**，并抢先获取**领先开源仓库 2 个版本**的第一手固件更新
+- **为什么采用赞助开发**：Wi-Fi 7 与 NSS 硬件加速的底层移植、排错和持续迭代消耗了大量的真机与 AI 研发 Token 成本；赞助收入全部用于保障固件更长久地更新维护。**不想赞助也完全可以免费使用本仓库的开源固件与手动刷机方案**
 
 ## 三步刷好
 
@@ -161,7 +161,7 @@ Wiro 固件把 SBE1V1K 从原厂 Linux 5.4 + 闭源驱动，完整移植到 **�
 答：已彻底解决。v2.02 起在 mac80211 802.3 硬件加密路径实现了全 EHT 模式（EHT20/40/80/160/320）的 802.3 M2U，实测 5G Wi-Fi 7 终端跨频段搜索 2.4G 打印机秒搜秒打，ARP 0% 丢包。
 
 **问：密钥能给别的设备用吗？**
-答：不能。一个密钥绑定一台设备，可刷 2 次。多台设备需要分别购买。
+答：不能。一个密钥绑定一台设备，可刷 2 次。多台设备需要分别赞助获取，也可免费使用本仓库的开源版本手动刷机。
 
 **问：Askey RTQ7300T 和 Spectrum SBE1V1K 是同一台路由器吗？**
 答：是的。Spectrum SBE1V1K 由亚旭（Askey）代工，硬件型号即为 **Askey RTQ7300T**（IPQ9574 + 3× QCN9224），本固件与一键刷机、救砖工具完全通用。
@@ -180,7 +180,7 @@ Wiro 固件把 SBE1V1K 从原厂 Linux 5.4 + 闭源驱动，完整移植到 **�
 | `SBE1V1K-Flashing-Guide-ZH.pdf` | 刷机与救砖图文教程 |
 | `SHA256SUMS.txt` | 校验值 |
 
-→ **[前往 Releases 下载](../../releases/latest)** · **[购买刷机密钥](https://wzyp.cn/shop/155QK568)**
+→ **[前往 Releases 下载](../../releases/latest)** · **[赞助会员获取密钥](https://wzyp.cn/shop/155QK568)**
 
 ## 同系列万兆硬件固件（Wiro 产品矩阵）
 
@@ -194,13 +194,13 @@ Wiro 固件把 SBE1V1K 从原厂 Linux 5.4 + 闭源驱动，完整移植到 **�
 
 ## 开源与致谢
 
-固件和 Wiro U-Boot 按 GPL 开源：固件源码见分支 [`source-1.0`](../../tree/source-1.0)，U-Boot `webfix2.0` 源码见分支 [`uboot-2.0`](../../tree/uboot-2.0)；动手能力强的用户也可以参考 [手动刷机说明](FLASHING-GUIDE.md)。一键刷机、救砖工具为闭源收费软件。许可证详见 [ATTRIBUTION.md](ATTRIBUTION.md)。
+固件和 Wiro U-Boot 按 GPL 免费开源：固件源码见分支 [`source-1.0`](../../tree/source-1.0)，U-Boot `webfix2.0` 源码见分支 [`uboot-2.0`](../../tree/uboot-2.0)；不想赞助或动手能力强的用户可以直接免费使用开源版本并参考 [手动刷机说明](FLASHING-GUIDE.md)。一键刷机、救砖工具为**赞助开发配套工具**（分摊持续研发与 AI Token 成本，赞助会员可进群获及时答疑并抢先体验领先开源 2 个版本的一手固件）。许可证详见 [ATTRIBUTION.md](ATTRIBUTION.md)。
 
 固件和 U-Boot 由 **Orangeyoo** 移植和维护。感谢 [YYH2913](https://github.com/YYH2913)、所有上游开源项目（OpenWrt、Qualcomm QSDK、Linux / ath12k、U-Boot、iStoreOS 等）的作者，以及 AI 助手 GPT、Claude、GLM。
 
 ## 会员群
 
-作者 **Orangeyoo** · QQ **50848** · 会员群 **1061612207**（[购买刷机密钥](https://wzyp.cn/shop/155QK568)后可加入）
+作者 **Orangeyoo** · QQ **50848** · 会员群 **1061612207**（[赞助开发获取密钥](https://wzyp.cn/shop/155QK568)后可加入）
 
 本项目为非官方社区固件，与 Spectrum、Charter、Askey、Qualcomm 无关。刷机有风险，因刷机造成的损坏由使用者自行承担。
 
