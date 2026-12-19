@@ -30,7 +30,7 @@
 <p align="center">
   <a href="#一键刷机">一键刷机</a> ·
   <a href="#三步刷好">三步刷好</a> ·
-  <a href="#wiro-203-更新亮点">2.03 更新</a> ·
+  <a href="#最新版本wiro-222026-12-19">2.2 更新</a> ·
   <a href="#固件亮点">固件亮点</a> ·
   <a href="#实测速度">实测速度</a> ·
   <a href="#常见问题">常见问题</a> ·
@@ -42,9 +42,17 @@
 
 ---
 
-> **30 秒参数速览（Spectrum SBE1V1K / Askey RTQ7300T · 最新版 Wiro 2.1 · 2026-12-16）**：美版 Charter Spectrum 定制万兆三频 Wi-Fi 7 路由器（亚旭代工型号 **Askey RTQ7300T**，四核 **Qualcomm IPQ9574（42,240 DMIPS）+ 3× QCN9224 + 2GB DDR4 + 8GB eMMC**，配备 **1×10G LAN + 1×2.5G WAN + 2×1G LAN** 及温控风扇）。使用 **Wiro 一键自动刷机 2.0**无需拆机、无需接 TTL，一根网线按两次 Reset 即可在 10～15 分钟刷入 **Wiro 2.1（高通 QSDK 14 / OpenWrt 24.10 / Linux 6.6 / 开源 ath12k + iStoreOS）**，自动备份原厂引导与独有射频校准救砖包；NSS 硬件加速下 10G 口实测 **7.72 Gbps**，6GHz 320MHz 无线 Mesh 回程实测 **1.17 Gbps**；**Wiro 2.1** 全面补齐 **eMMC 健康度监测、6GHz Mesh 一键组网向导、802.11k/v/r 无线漫游配置（含 2.4G 智能家居保护）、终端设备管理（40,465 条离线 OUI 中文品牌库 + 全屋 Mesh 设备名/IP 自动同步）**，并已彻底修复 **Wi-Fi 7 全 EHT 模式广播/组播丢包（AirPrint / Mopria 打印秒搜秒打）** 与 **2.5G 口无网线亮灯**，搭配统一单包 `sbe1v1k-2.1-wiro.bin` 与开源 **Wiro U-Boot `webfix2.0`**。
+> **30 秒参数速览（Spectrum SBE1V1K / Askey RTQ7300T · 最新版 Wiro 2.2 · 2026-12-19）**：美版 Charter Spectrum 定制万兆三频 Wi-Fi 7 路由器（亚旭代工型号 **Askey RTQ7300T**，四核 **Qualcomm IPQ9574（42,240 DMIPS）+ 3× QCN9224 + 2GB DDR4 + 8GB eMMC + 内置 Silicon Labs EFR32MG21 蓝牙 5.3**，配备 **1×10G LAN + 1×2.5G WAN + 2×1G LAN** 及温控风扇）。使用 **Wiro 一键自动刷机 2.0** 无需拆机、无需接 TTL，一根网线按两次 Reset 即可在 10～15 分钟刷入 **Wiro 2.2（高通 QSDK 14 / OpenWrt 24.10 / Linux 6.6 / 开源 ath12k + iStoreOS）**，自动备份原厂引导与独有射频校准救砖包；NSS 硬件加速下 10G 口实测 **7.72 Gbps**，6GHz 320MHz 无线 Mesh 回程实测 **1.17 Gbps**；**Wiro 2.2** 全网首发盘活 **主板内置蓝牙 5.3 智能家居中枢（免买小米中枢与 HomePod，全本地接入小米 Mesh 2.0、苹果「家庭」Siri 与 Home Assistant，多机 AiMesh 自动组网，支持会员群离线包免梯子本地上传部署）**，同时内置 **高通 PPE 硬件 QoS 游戏低延迟、Docker `overlay2` 护盘、eMMC 健康度监测、6GHz Mesh 一键向导、802.11k/v/r 无线漫游、终端设备管理**，搭配统一单包 `sbe1v1k-2.2-wiro.bin` 与开源 **Wiro U-Boot `webfix2.0`**。
 
-### 最新版本：Wiro 2.1（2026-12-18）
+### 最新版本：Wiro 2.2（2026-12-19）
+- **全网首发盘活主板内置蓝牙 5.3（Silicon Labs EFR32MG21）**：完整打通主板闲置蓝牙协处理器（CPC 协议栈 + `hci0` + BlueZ），三机各自独立硬件 MAC，右上角带 Apple iOS 风格总开关（不用可一键关闭，零内存/CPU 占用）。
+- **智能家居中枢（小米蓝牙 Mesh 2.0 + 苹果「家庭」直扫 + 全屋 AiMesh 组网）**：
+  - **免买小米中枢、免买 HomePod**：把小米蓝牙 Mesh 2.0 灯控/开关/传感器全本地接入苹果「家庭」与 Siri，断外网照样毫秒级控制；
+  - **全离线包流式本地上传**：会员群提供全离线扩展包（`wiro-smarthome-offline-v2.2.wiro`）与 6 页 Wiro 官方图文配置指南，后台流式直写 eMMC（零 `/tmp` 内存压力），全程免梯子 2 分钟部署完成；子路由选「蓝牙扩展节点」仅占 24 MB 内存，主中枢自动拉入全屋蓝牙网；
+  - **苹果家庭深度优化**：HomeKit 二维码直接渲染在路由器页面上（无需进 HA 找通知铃铛）、配对点「识别」自动闪灯（1 秒复原）、Wiro 智能归类去重引擎（告别苹果 150 设备上限）、锁定纯 IPv4 广播防跨节点未响应。
+- **Docker 默认切换 `overlay2` 存储引擎**：数据目录迁移至 `/overlay/docker` + 内置 eMMC 护盘与 `homeassistant.local` 局域网解析，彻底告别 `vfs` 写放大。
+
+### Wiro 2.1（2026-12-18）
 - **新增「游戏低延迟（高通 PPE 硬件 QoS）」**：基于高通原生 `kmod-qca-nss-ppe-qdisc` + `wiro-ppe-qos` 硬件队列，零 CPU 占用、不破坏 ECM 硬件加速、与 OpenClash 零冲突，绝不限制万兆内网；支持上传防缓冲膨胀限速、游戏/语音小包最高优先与 VIP 游戏设备勾选。
 - **LuCI 状态概览页实时显示「硬件转发 (高通 PPE/ECM)」**：直观展示 PPE-DS 无线直通状态、PPE 硬件流数、SFE 加速流数及总追踪连接数。
 - **防火墙显性「IPv6 地址伪装（NAT66）」开关**：从高级设置提到常规设置页，方便校园网与单 `/64` 宽带用户。
