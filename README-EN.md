@@ -181,7 +181,7 @@ A: Pick **SBE1V1K** for a one-click no-TTL **Qualcomm tri-band Wi-Fi 7 (6GHz 320
 
 ## Open source & credits
 
-The firmware and Wiro U-Boot are open source under the GPL: firmware sources on branch [`source-1.0`](../../tree/source-1.0), U-Boot sources on branch [`uboot-1.9c`](../../tree/uboot-1.9c); see the [manual flashing guide](FLASHING-GUIDE-EN.md) if you prefer doing it by hand. The one-click flashing and rescue tools are closed-source paid software. For licenses see [ATTRIBUTION.md](ATTRIBUTION.md).
+The firmware and Wiro U-Boot are 100% free and open source under the GPL: firmware sources on branch [`source-1.0`](../../tree/source-1.0), U-Boot sources on branch [`uboot-1.9c`](../../tree/uboot-1.9c); see the [manual flashing guide](FLASHING-GUIDE-EN.md) if you prefer flashing for free by hand. The one-click flashing and rescue tools are sponsor-supported companion tools (helping cover ongoing development and AI token costs, while giving sponsors timely group Q&A and early-access firmware 2 versions ahead of the public repo). For licenses see [ATTRIBUTION.md](ATTRIBUTION.md).
 
 The firmware and U-Boot are ported and maintained by **Orangeyoo**. Thanks to [YYH2913](https://github.com/YYH2913), to the authors of all upstream projects (OpenWrt, Qualcomm QSDK, Linux / ath12k, U-Boot, iStoreOS, …), and to the AI assistants GPT, Claude and GLM.
 
