@@ -30,7 +30,7 @@
 <p align="center">
   <a href="#one-click-flashing">One-click flashing</a> ·
   <a href="#three-steps">Three steps</a> ·
-  <a href="#whats-new-in-wiro-20">Wiro 2.02</a> ·
+  <a href="#whats-new-in-wiro-22">Wiro 2.2</a> ·
   <a href="#firmware-highlights">Highlights</a> ·
   <a href="#measured-results">Measured results</a> ·
   <a href="#faq">FAQ</a> ·
@@ -42,7 +42,12 @@
 
 ---
 
-> **30-Second Summary (Spectrum SBE1V1K / Askey RTQ7300T · Latest Wiro 2.02)**: Unlock the carrier-locked Charter Spectrum Wi-Fi 7 router (OEM model **Askey RTQ7300T**, quad-core **Qualcomm IPQ9574 + 3× QCN9224**, **1× 10GbE LAN + 1× 2.5GbE WAN + 1GbE LANs**, PWM fan) with **Wiro AutoFlash** in 10–15 minutes over one Ethernet cable — **no case disassembly, no soldering, no UART/TTL adapter**. Runs **Wiro 2.02** (full **Qualcomm QSDK 14 / OpenWrt 24.10 / Linux 6.6 / open-source ath12k + iStoreOS**) with NSS hardware offload (**7.72 Gbps** measured on 10GbE, **1.17 Gbps** over 6GHz 320 MHz 802.11s mesh), root-cause PPE/ath12k stability fixes, 26.5% leaner NSS driver RAM, paired **Wiro U-Boot `webfix2.0`**, and automatic per-unit RF calibration backup.
+> **30-Second Summary (Spectrum SBE1V1K / Askey RTQ7300T · Latest Wiro 2.2 · 2026-12-19)**: Unlock the carrier-locked Charter Spectrum Wi-Fi 7 router (OEM model **Askey RTQ7300T**, quad-core **Qualcomm IPQ9574 + 3× QCN9224 + 2GB RAM + 8GB eMMC + onboard Silicon Labs EFR32MG21 Bluetooth 5.3**, **1× 10GbE LAN + 1× 2.5GbE WAN + 2× 1GbE LAN**, PWM fan) with **Wiro AutoFlash 2.0** in 10–15 minutes over one Ethernet cable — **no case disassembly, no soldering, no UART/TTL adapter**. Runs **Wiro 2.2** (full **Qualcomm QSDK 14 / OpenWrt 24.10 / Linux 6.6 / open-source ath12k + iStoreOS**) with NSS hardware offload (**7.72 Gbps** measured on 10GbE, **1.17 Gbps** over 6GHz 320 MHz 802.11s mesh), **onboard Bluetooth 5.3 Smart Home Hub (Xiaomi BLE Mesh 2.0 + Apple HomeKit direct QR & flash-to-identify + multi-node BLE Mesh + offline `.wiro` pack streaming upload)**, **Qualcomm PPE hardware QoS gaming low-latency**, **Docker `overlay2`**, **eMMC health**, **802.11k/v/r roaming**, and paired **Wiro U-Boot `webfix2.0`**.
+
+### What's new in Wiro 2.2 (2026-12-19)
+- **Onboard Bluetooth 5.3 Unlocked (Silicon Labs EFR32MG21)**: full CPC + `hci0` + BlueZ stack with per-unit hardware MAC and a top-right iOS-style master toggle (zero RAM/CPU overhead when disabled).
+- **Local Smart Home Hub (Xiaomi BLE Mesh 2.0 + Apple HomeKit + Multi-Node Auto-Mesh)**: bridge Xiaomi BLE Mesh 2.0 lights/switches/sensors locally into Apple Home (Siri) and Home Assistant without buying a Xiaomi Hub or HomePod; supports streaming offline `.wiro` pack upload straight to eMMC (available in the member group), direct HomeKit QR display in LuCI, real physical light blink on Apple Home "Identify", and automatic entity deduplication under Apple's 150-accessory limit.
+- **Docker `overlay2` default & eMMC protection**: moved Docker storage root to `/overlay/docker`, added local `homeassistant.local` DNS, and inherited all **Wiro 2.1** features (Qualcomm PPE hardware QoS gaming low-latency, live PPE/ECM flow stats, NAT66).
 
 ## One-click flashing
 
