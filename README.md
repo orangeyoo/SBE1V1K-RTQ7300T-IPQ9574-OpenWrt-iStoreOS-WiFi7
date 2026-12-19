@@ -160,7 +160,7 @@ Wiro 固件把 SBE1V1K 从原厂 Linux 5.4 + 闭源驱动，完整移植到 **�
 答：浏览器打开 `http://192.168.30.1`，账号 `root`，初始密码 `password`。2.5G 口是 WAN 口，接光猫。
 
 **问：以后怎么升级？下载哪个固件文件？**
-答：v2.0 起全平台统一为单一固件 **`sbe1v1k-2.1-wiro.bin`**（一键刷机 2.0、Wiro U-Boot `webfix2.0` Web 恢复页、Wiro `2.0+` 后台「系统 → 备份/升级」全部使用这同一个文件，支持保留配置及中文设备名）。旧版 Wiro `1.x` 用户请先用一键刷机 2.0 或在恢复页刷入 `wiro-uboot-webfix2.0-sbe1v1k-chainloader.itb` 升级 U-Boot 后再刷入 `sbe1v1k-2.1-wiro.bin`。
+答：v2.0 起全平台统一为单一固件 **`sbe1v1k-2.2-wiro.bin`**（一键刷机 2.0、Wiro U-Boot `webfix2.0` Web 恢复页、Wiro `2.0+` 后台「系统 → 备份/升级」全部使用这同一个文件，支持保留配置及中文设备名）。旧版 Wiro `1.x` 用户请先用一键刷机 2.0 或在恢复页刷入 `wiro-uboot-webfix2.0-sbe1v1k-chainloader.itb` 升级 U-Boot 后再刷入 `sbe1v1k-2.2-wiro.bin`。
 
 **问：国内手机用不了 6GHz，SBE1V1K 的第三颗无线芯片是不是浪费了？**
 答：完全不浪费。两台或三台 SBE1V1K 可通过内置「网络 → 6GHz Mesh 组网」向导，将 6GHz 频段设为 **320MHz 专属无线回程**（实测 1.17 Gbps），不占用 5GHz 手机上网带宽；单机用户也可按当地无线电规范关闭 6GHz。
@@ -181,9 +181,9 @@ Wiro 固件把 SBE1V1K 从原厂 Linux 5.4 + 闭源驱动，完整移植到 **�
 
 | 文件 | 用途 |
 |---|---|
-| `sbe1v1k-2.1-wiro.bin` | **Wiro 2.1 唯一统一固件**：一键刷机 2.0、Wiro U-Boot `webfix2.0` 恢复页、Wiro `2.0+` 后台升级均用这一个文件（第三方 U-Boot 拒刷） |
+| `sbe1v1k-2.2-wiro.bin` | **Wiro 2.2 唯一统一固件**：一键刷机 2.0、Wiro U-Boot `webfix2.0` 恢复页、Wiro `2.0+` 后台升级均用这一个文件（第三方 U-Boot 拒刷） |
 | `wiro-uboot-webfix2.0-sbe1v1k-chainloader.itb` | **Wiro U-Boot `webfix2.0` 升级包**：已装 `webfix1.9x` 的设备在恢复页「引导」页上传即可升级 |
-| `Wiro-AutoFlash-SBE1V1K-2.0.zip` | **一键刷机工具 2.0**（内置 `webfix2.0` U-Boot；在软件里选择 `sbe1v1k-2.1-wiro.bin`） |
+| `Wiro-AutoFlash-SBE1V1K-2.0.zip` | **一键刷机工具 2.0**（内置 `webfix2.0` U-Boot；在软件里选择 `sbe1v1k-2.2-wiro.bin`） |
 | `Wiro-Rescue-SBE1V1K-2.0.zip` | **一键救砖工具 2.0**（重装 U-Boot / 还原原厂引导区与射频校准） |
 | `SBE1V1K-Flashing-Guide-ZH.pdf` | 刷机与救砖图文教程 |
 | `SHA256SUMS.txt` | 校验值 |
@@ -204,7 +204,13 @@ Wiro 固件把 SBE1V1K 从原厂 Linux 5.4 + 闭源驱动，完整移植到 **�
 
 固件和 Wiro U-Boot 按 GPL 免费开源：固件源码见分支 [`source-1.0`](../../tree/source-1.0)，U-Boot `webfix2.0` 源码见分支 [`uboot-2.0`](../../tree/uboot-2.0)；不想赞助或动手能力强的用户可以直接免费使用开源版本并参考 [手动刷机说明](FLASHING-GUIDE.md)。一键刷机、救砖工具为**赞助开发配套工具**（分摊持续研发与 AI Token 成本，赞助会员可进群获及时答疑并抢先体验领先开源 2 个版本的一手固件）。许可证详见 [ATTRIBUTION.md](ATTRIBUTION.md)。
 
-固件和 U-Boot 由 **Orangeyoo** 移植和维护。感谢 [YYH2913](https://github.com/YYH2913)、所有上游开源项目（OpenWrt、Qualcomm QSDK、Linux / ath12k、U-Boot、iStoreOS 等）的作者，以及 AI 助手 GPT、Claude、GLM。
+固件和 U-Boot 由 **Orangeyoo** 移植和维护。特别感谢智能家居与小米蓝牙网关生态的上游开源作者：
+- **[elvin-li/esphome-xiaomi-mesh](https://github.com/elvin-li/esphome-xiaomi-mesh)**（小米蓝牙 Mesh 2.0 双向本地控制与 ESPHome 蓝牙代理）
+- **[XiaoMi/ha_xiaomi_home](https://github.com/XiaoMi/ha_xiaomi_home)**（小米官方 Home Assistant 米家集成）
+- **[Home Assistant](https://github.com/home-assistant/core)**（开源本地智能家居中枢与 Apple HomeKit 桥接）
+- **[Silicon Labs CPCd](https://github.com/SiliconLabs/cpc-daemon)**（EFR32MG21 蓝牙 5.3 协处理器协议栈）
+
+同时感谢 [YYH2913](https://github.com/YYH2913)、所有上游开源项目（OpenWrt、Qualcomm QSDK、Linux / ath12k、U-Boot、iStoreOS 等）的作者，以及 AI 助手 GPT、Claude、GLM。
 
 ## 会员群
 
@@ -212,4 +218,4 @@ Wiro 固件把 SBE1V1K 从原厂 Linux 5.4 + 闭源驱动，完整移植到 **�
 
 本项目为非官方社区固件，与 Spectrum、Charter、Askey、Qualcomm 无关。刷机有风险，因刷机造成的损坏由使用者自行承担。
 
-<sub>SBE1V1K 刷机 · SBE1V1K Wiro 2.1 · SBE1V1K webfix2.0 · SBE1V1K OpenWrt · SBE1V1K iStoreOS · Spectrum SBE1V1K firmware · Spectrum Wi-Fi 7 router OpenWrt · Askey RTQ7300T 刷机 · RTQ7300T OpenWrt · IPQ9574 OpenWrt · IPQ9574 42240 DMIPS · QCN9224 ath12k · SBE1V1K eMMC 健康度 · SBE1V1K 6GHz Mesh 组网 · SBE1V1K 802.11k/v/r 无线漫游 · SBE1V1K AirPrint 打印机 · SBE1V1K 终端设备管理 OUI · Wi-Fi 7 路由器刷机 · 免拆机刷机 · 免 TTL 刷机 · 一键刷机 · 一键救砖</sub>
+<sub>SBE1V1K 刷机 · SBE1V1K Wiro 2.2 · SBE1V1K 蓝牙网关 · SBE1V1K 小米 Mesh 2.0 · SBE1V1K Home Assistant · SBE1V1K 苹果家庭 HomeKit · SBE1V1K webfix2.0 · SBE1V1K OpenWrt · SBE1V1K iStoreOS · Spectrum SBE1V1K firmware · Spectrum Wi-Fi 7 router OpenWrt · Askey RTQ7300T 刷机 · RTQ7300T OpenWrt · IPQ9574 OpenWrt · QCN9224 ath12k · EFR32MG21 蓝牙 5.3 · SBE1V1K 6GHz Mesh 组网 · SBE1V1K 802.11k/v/r 无线漫游 · Wi-Fi 7 路由器刷机 · 免拆机刷机 · 免 TTL 刷机 · 一键刷机 · 一键救砖</sub>
