@@ -148,8 +148,8 @@ A: Flashing a stock unit automatically produces a rescue package containing all 
 **Q: How do I log in after flashing?**
 A: Open `http://192.168.30.1` in a browser, user `root`, initial password `password`. The 2.5G port is WAN — connect it to your modem.
 
-**Q: How do I upgrade later? Which file should I choose (`sbe1v1k-2.02-wiro.bin` vs `sbe1v1k-2.02-wiro.bin`)?**
-A: Upload the image in the admin UI under "System → Backup / Flash Firmware"; no Reset presses needed. Existing Wiro `1.1.x` users (and AutoFlash 1.2.2 users) should use `sbe1v1k-2.02-wiro.bin`; units running Wiro U-Boot `webfix2.0` or Wiro `2.0+` should use `sbe1v1k-2.02-wiro.bin` (rejected by third-party U-Boots). New versions are announced in the member group first.
+**Q: How do I upgrade later? Which firmware file should I download?**
+A: Since Wiro 2.0, there is only one unified firmware file: **`sbe1v1k-2.2-wiro.bin`** (used for AutoFlash 2.0, Wiro U-Boot `webfix2.0` web recovery, and LuCI "System → Backup / Flash Firmware" upgrades on Wiro `2.0+`, preserving settings and device names). Users on legacy Wiro `1.x` should upgrade via AutoFlash 2.0 or flash `wiro-uboot-webfix2.0-sbe1v1k-chainloader.itb` first.
 
 **Q: Can one key be used on another device?**
 A: No. One key is bound to one device and covers 2 flashes. Additional devices need their own keys.
@@ -164,10 +164,9 @@ A: Pick **SBE1V1K** for a one-click no-TTL **Qualcomm tri-band Wi-Fi 7 (6GHz 320
 
 | File | Purpose |
 |---|---|
-| `sbe1v1k-2.02-wiro.bin` | **Wiro 2.02 container firmware (recommended)**: for Wiro U-Boot `webfix2.0` web recovery & Wiro `2.0+` LuCI upgrades (rejected by third-party U-Boots) |
-| `sbe1v1k-2.02-wiro.bin` | **Wiro 1.1.x upgrade / AutoFlash 1.2.2**: for in-system upgrades from Wiro `1.1.x` or flashing with AutoFlash 1.2.2 |
+| `sbe1v1k-2.2-wiro.bin` | **Wiro 2.2 unified firmware**: for AutoFlash 2.0, Wiro U-Boot `webfix2.0` web recovery, and Wiro `2.0+` LuCI upgrades (rejected by third-party U-Boots) |
 | `wiro-uboot-webfix2.0-sbe1v1k-chainloader.itb` | **Wiro U-Boot `webfix2.0` upgrade**: upload in U-Boot web recovery "Bootloader" tab on existing `webfix1.9x` units |
-| `Wiro-AutoFlash-SBE1V1K-2.0.zip` | **One-click flashing tool** (requires a key; select `sbe1v1k-2.02-wiro.bin` in the app) |
+| `Wiro-AutoFlash-SBE1V1K-2.0.zip` | **One-click flashing tool 2.0** (requires a key; select `sbe1v1k-2.2-wiro.bin` in the app) |
 | `Wiro-Rescue-SBE1V1K-2.0.zip` | Rescue tool |
 | `SBE1V1K-Flashing-Guide-ZH.pdf` | Illustrated flashing & rescue guide (Chinese) |
 | `SHA256SUMS.txt` | Checksums |
@@ -186,9 +185,15 @@ A: Pick **SBE1V1K** for a one-click no-TTL **Qualcomm tri-band Wi-Fi 7 (6GHz 320
 
 ## Open source & credits
 
-The firmware and Wiro U-Boot are 100% free and open source under the GPL: firmware sources on branch [`source-1.0`](../../tree/source-1.0), U-Boot sources on branch [`uboot-1.9c`](../../tree/uboot-1.9c); see the [manual flashing guide](FLASHING-GUIDE-EN.md) if you prefer flashing for free by hand. The one-click flashing and rescue tools are sponsor-supported companion tools (helping cover ongoing development and AI token costs, while giving sponsors timely group Q&A and early-access firmware 2 versions ahead of the public repo). For licenses see [ATTRIBUTION.md](ATTRIBUTION.md).
+The firmware and Wiro U-Boot are 100% free and open source under the GPL: firmware sources on branch [`source-1.0`](../../tree/source-1.0), U-Boot `webfix2.0` sources on branch [`uboot-2.0`](../../tree/uboot-2.0); see the [manual flashing guide](FLASHING-GUIDE-EN.md) if you prefer flashing for free by hand. The one-click flashing and rescue tools are sponsor-supported companion tools (helping cover ongoing development and AI token costs, while giving sponsors timely group Q&A and early-access firmware 2 versions ahead of the public repo). For licenses see [ATTRIBUTION.md](ATTRIBUTION.md).
 
-The firmware and U-Boot are ported and maintained by **Orangeyoo**. Thanks to [YYH2913](https://github.com/YYH2913), to the authors of all upstream projects (OpenWrt, Qualcomm QSDK, Linux / ath12k, U-Boot, iStoreOS, …), and to the AI assistants GPT, Claude and GLM.
+The firmware and U-Boot are ported and maintained by **Orangeyoo**. Special thanks to the upstream authors powering the smart-home & Xiaomi Bluetooth Mesh gateway ecosystem:
+- **[elvin-li/esphome-xiaomi-mesh](https://github.com/elvin-li/esphome-xiaomi-mesh)** (Xiaomi BLE Mesh 2.0 local bidirectional control & ESPHome BLE proxy)
+- **[XiaoMi/ha_xiaomi_home](https://github.com/XiaoMi/ha_xiaomi_home)** (Official Xiaomi Home integration for Home Assistant)
+- **[Home Assistant](https://github.com/home-assistant/core)** (Open-source local smart-home hub & Apple HomeKit bridge)
+- **[Silicon Labs CPCd](https://github.com/SiliconLabs/cpc-daemon)** (EFR32MG21 Bluetooth 5.3 co-processor protocol stack)
+
+Thanks also to [YYH2913](https://github.com/YYH2913), to the authors of all upstream projects (OpenWrt, Qualcomm QSDK, Linux / ath12k, U-Boot, iStoreOS, …), and to the AI assistants GPT, Claude and GLM.
 
 ## Community
 
@@ -196,4 +201,4 @@ Author **Orangeyoo** · QQ **50848** · member group **1061612207** (join after 
 
 This is an unofficial community firmware, not affiliated with Spectrum, Charter, Askey or Qualcomm. Flash at your own risk; damage caused by flashing is the user's responsibility.
 
-<sub>SBE1V1K flash · SBE1V1K Wiro 2.02 · SBE1V1K webfix2.0 · SBE1V1K OpenWrt · SBE1V1K iStoreOS · Spectrum SBE1V1K firmware · Spectrum Wi-Fi 7 router OpenWrt · Askey RTQ7300T flashing · RTQ7300T OpenWrt · IPQ9574 OpenWrt · QCN9224 ath12k · Wi-Fi 7 router firmware · flash without disassembly · no-TTL flashing · one-click flash · unbrick</sub>
+<sub>SBE1V1K flash · SBE1V1K Wiro 2.2 · SBE1V1K Bluetooth 5.3 · SBE1V1K Xiaomi Mesh 2.0 · SBE1V1K Home Assistant · SBE1V1K Apple HomeKit · SBE1V1K webfix2.0 · SBE1V1K OpenWrt · SBE1V1K iStoreOS · Spectrum SBE1V1K firmware · Spectrum Wi-Fi 7 router OpenWrt · Askey RTQ7300T flashing · RTQ7300T OpenWrt · IPQ9574 OpenWrt · QCN9224 ath12k · EFR32MG21 Bluetooth · Wi-Fi 7 router firmware · flash without disassembly · no-TTL flashing · one-click flash · unbrick</sub>
